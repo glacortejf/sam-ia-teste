@@ -541,20 +541,22 @@ function login(){
   return '<div class="login"><div class="l"><img src="'+LOGO+'" alt="SAM.IA"><h1>A consulta acontece. O prontuário se escreve.</h1><p>Você conversa com o paciente. O sistema organiza, você confere e assina.</p></div><div class="r">'+etapa+'<div class="sub">Use somente consultas simuladas. Nunca grave paciente real neste teste.</div></div></div>';
 }
 function shell(inner){
-  var nav=NAV.map(function(n){
+  var nav=(REAL?NAVR:NAV).map(function(n){
     var on=(NAVMAP[S.view]||S.view)===n[0]||(n[0]==='revisao'&&S.view==='revisao');
     var bd='';
     if(n[0]==='revisao'&&S.n>0&&pendRev()>0&&!S.signed)bd='<span class="bd">'+pendRev()+'</span>';
     if(n[0]==='inovacoes')bd='<span class="tg">NOVO</span>';
     return '<button type="button" class="nv'+(on?' on':'')+'" data-act="go" data-v="'+n[0]+'"'+(on?' aria-current="page"':'')+'>'+ic(n[2])+n[1]+bd+'</button>';
   }).join('');
-  return '<div class="shell"><nav class="side" aria-label="Principal"><img class="logo" src="'+LOGO+'" alt="SAM.IA">'+nav+'<div class="me"><div class="av">DE</div><div><b>Dra. Exemplo</b><span>Endocrinologia</span></div></div></nav><main class="main"><div class="demo"><b>Ambiente de teste</b> Gravação, voz e IA são reais: use só consulta simulada. Agenda, pacientes e itens '+CT+' são exemplos.</div>'+inner+'</main></div>';
+  return '<div class="shell"><nav class="side" aria-label="Principal"><img class="logo" src="'+LOGO+'" alt="SAM.IA">'+nav+''+(REAL?'<div class="me"><div class="av">'+esc((S.h.nome||'U').charAt(0))+'</div><div><b>'+esc(S.h.nome||'Usuário')+'</b><button type="button" class="btn ghost sm" data-act="hout" style="margin-top:4px">Sair</button></div></div>':'<div class="me"><div class="av">DE</div><div><b>Dra. Exemplo</b><span>Endocrinologia</span></div></div>')+'</nav><main class="main">'+(REAL?'':'<div class="demo"><b>Ambiente de teste</b> Gravação, voz e IA são reais: use só consulta simulada. Agenda, pacientes e itens '+CT+' são exemplos.</div>')+inner+'</main></div>';
 }
 function hoje(){
+  if(REAL)return hojeReal();
   var pr=pendRev();
   var rasc=S.n>0&&!S.signed?'<button type="button" class="att" data-act="go" data-v="revisao"><div class="n w">'+(pr||'!')+'</div><div><b>Rascunho da Paciente Exemplo A.</b><small>'+(pr?pr+' itens para você conferir':'Tudo conferido, falta assinar')+'</small></div></button>':'<button type="button" class="att" data-act="go" data-v="revisao"><div class="n w">2</div><div><b>Rascunhos para revisar</b><small>Prontos há menos de 1 hora</small></div></button>';
   var ass=S.signed?'':'<button type="button" class="att" data-act="go" data-v="'+(S.n>0?'assinatura':'revisao')+'"><div class="n">1</div><div><b>Aguardando assinatura</b><small>Prontuário revisado, falta assinar</small></div></button>';
   return '<div class="page"><div class="head"><div class="t"><div class="sub">Terça-feira, 3 de novembro</div><h1>Bom dia, Dra. Exemplo</h1></div><button type="button" class="btn ghost" data-act="go" data-v="agenda">Ver agenda completa</button></div>'+
+  '<div style="margin-bottom:16px">'+buscaHero()+'</div>'+
   '<div class="cols"><div class="stack">'+
   '<article class="card dark"><div class="row wrap"><span class="eyebrow" style="color:#7EE0CF">Briefing da manhã</span>'+CT+'</div><h2 style="margin:10px 0 8px;font-size:19px;color:#fff">Seu dia em 20 segundos</h2><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;line-height:1.5"><li>3 consultas suas hoje; 1 é primeira consulta e já tem anamnese preenchida.</li><li>Paciente Exemplo A. (14:00): TSH registrado há 14 meses.</li><li>Paciente Exemplo D. (16:30) faltou a 2 das últimas 4 consultas. Vale confirmar.</li><li>2 rascunhos de ontem esperam a sua conferência.</li></ul>'+vt('brief')+'</article>'+
   '<article class="card"><div class="row wrap"><span class="eyebrow">Próxima consulta · 14:00 – 16:00</span></div><div class="row wrap" style="margin-top:16px;gap:18px"><div class="avt">PA</div><div style="flex:1;min-width:200px"><div style="font-size:21px;font-weight:800">Paciente Exemplo A.</div><div class="sub" style="margin-top:3px">Retorno · Emagrecimento e metabolismo <span class="pill" style="margin-left:6px">Telemedicina</span></div></div><button type="button" class="btn lg" data-act="startcons">'+ic('cons',20)+'Iniciar consulta</button></div><div class="chks" style="margin-top:18px"><div class="chk"><i>✓</i>Anamnese preenchida</div><div class="chk"><i>✓</i>Exames anexados</div><div class="chk"><i>✓</i>Agenda sem conflito</div></div></article>'+
@@ -817,7 +819,7 @@ function bdisp(d){var o=JSON.parse(JSON.stringify(d));(function w(x){Object.keys
 function bleaves(o,pre,acc){acc=acc||[];Object.keys(o).forEach(function(k){if(k==='observacoes')return;var v=o[k];if(v&&typeof v==='object')bleaves(v,pre+k+'.',acc);else acc.push([pre+k,v])});return acc}
 function bget(o,path){return path.split('.').reduce(function(a,k){return a==null?a:a[k]},o)}
 function bsetp(o,path,v){var a=path.split('.'),l=a.pop(),t=a.reduce(function(x,k){return x[k]},o);t[l]=v}
-function bsame(a,b){var f=function(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\b(paciente|exemplo)\b/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()};return f(a)===f(b)}
+function bsame(a,b){var f=function(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(paciente|exemplo)\b/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()};return f(a)===f(b)}
 function bvalid(nd,p,pr){
   var w=[],e=[],P=nd.paciente,c=nd.composicao,o=nd.obesidade;
   if(c.peso.kg==null)e.push('O peso não foi lido. Preencha o campo Peso.');
@@ -1246,7 +1248,8 @@ function fgLotes(items){
     var re=/lote[:\s]*([A-Za-z0-9\-]+)/gi,m;
     while((m=re.exec(c[1]))){
       var val=/val(?:idade)?[.:\s]*([0-9\/]+)/i.exec(c[1].slice(m.index));
-      o.push({d:e.date,t:e.title,l:m[1],v:val?val[1]:'—'});
+      var al=false;if(val){var pv=val[1].split('/');var yy=+pv[pv.length-1];if(yy<100)yy+=2000;var mm=pv.length>=2?+pv[pv.length-2]:12;if(yy>1999&&mm>=1&&mm<=12){al=(yy*12+mm)<(+e.date.slice(0,4)*12+ +e.date.slice(5,7))}}
+      o.push({d:e.date,t:e.title,l:m[1],v:val?val[1]:'—',a:al});
     }
   })});
   return o;
@@ -1256,10 +1259,11 @@ function fgItems(fid){
   return p?p.tl.map(fgParse).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}):[];
 }
 function fgAge(n){var y=+String(n).slice(0,4);return y?(2026-y)+' anos':''}
-function fgPanel(fid){
-  var g=S.fg,all=fgItems(fid);
+function fgPanel(fid){return fgPanelFrom(fgItems(fid))}
+function fgPanelFrom(vis0,full){
+  var g=S.fg,all=full||vis0;
   var cnt={};all.forEach(function(e){cnt[e.kind]=(cnt[e.kind]||0)+1});
-  var vis=g.f==='all'?all:all.filter(function(e){return e.kind===g.f});
+  var vis=g.f==='all'?vis0:vis0.filter(function(e){return e.kind===g.f});
   var chips=FG_KIND.map(function(k){var n=k[0]==='all'?all.length:(cnt[k[0]]||0);return '<button type="button" class="chip'+(g.f===k[0]?' on':'')+'" data-act="fgfilt" data-v="'+k[0]+'">'+k[1]+' · '+n+'</button>'}).join('');
   var tl=vis.map(function(e){
     var open=g.open===String(e.id);
@@ -1268,7 +1272,7 @@ function fgPanel(fid){
     return '<article class="card flat" style="padding:14px 18px"><button type="button" data-act="fgopen" data-v="'+e.id+'" style="all:unset;cursor:pointer;display:block;width:100%" aria-expanded="'+open+'"><div class="row wrap" style="justify-content:space-between;gap:8px"><b>'+esc(e.title)+'</b><span class="pill">'+fgDate(e.date)+'</span></div>'+(open?'':'<div class="sub" style="margin-top:4px">'+prev+'</div>')+'</button>'+(open?corpo:'')+'</article>';
   }).join('')||'<div class="sub">Sem registros neste filtro.</div>';
   var lotes=fgLotes(all);
-  var tab=lotes.length?'<article class="card"><div class="row wrap"><h2>Rastreio de lotes</h2>'+CT+'</div><div class="sub" style="margin:6px 0 10px">Lotes e validades encontrados nas evoluções. Útil para recall e auditoria.</div><div class="scroll"><table class="table"><thead><tr><th>Lote</th><th>Validade</th><th>Data</th></tr></thead><tbody>'+lotes.map(function(l){return '<tr><td><b>'+esc(l.l)+'</b></td><td>'+esc(l.v)+'</td><td>'+fgDate(l.d)+'</td></tr>'}).join('')+'</tbody></table></div></article>':'';
+  var tab=lotes.length?'<article class="card"><div class="row wrap"><h2>Rastreio de lotes</h2>'+CT+'</div><div class="sub" style="margin:6px 0 10px">Lotes e validades encontrados nas evoluções. Útil para recall e auditoria.</div><div class="scroll"><table class="table"><thead><tr><th>Lote</th><th>Validade</th><th>Data</th></tr></thead><tbody>'+lotes.map(function(l){return '<tr><td><b>'+esc(l.l)+'</b></td><td>'+esc(l.v)+(l.a?' <span class="pill bad">anterior ao registro</span>':'')+'</td><td>'+fgDate(l.d)+'</td></tr>'}).join('')+'</tbody></table></div></article>':'';
   return {chips:chips,tl:tl,tab:tab,all:all};
 }
 function feegow(){
@@ -1289,12 +1293,188 @@ function feegow(){
   return '<div class="page">'+head+aviso+'<div class="cols"><div class="stack">'+col1+'</div><div class="stack">'+col2+'</div></div></div>';
 }
 
-var VIEWS={feegow:feegow,hoje:hoje,agenda:agenda,pacientes:pacientes,consulta:consulta,revisao:revisao,assinatura:assinatura,inovacoes:inovacoes,feedback:feedback};
+
+/* ---------- Busca de paciente no Feegow e ficha real ---------- */
+var REAL=!!window.SAMIA_API,RAPI=String(window.SAMIA_API||'').replace(/\/+$/,'');
+var NAVR=[['hoje','Início','hoje'],['fpac','Paciente','pac']];
+S.h={q:'',res:null,busy:false,err:'',tok:null,nome:'',exp:0,pid:null,pat:null,load:false,tab:'resumo',tq:'',rec:[],lerr:''};
+function hSave(){try{sessionStorage.setItem('samia_rt',JSON.stringify({t:S.h.tok,n:S.h.nome,e:S.h.exp}))}catch(e){}}
+function hLoad(){try{var o=JSON.parse(sessionStorage.getItem('samia_rt')||'null');if(o&&o.e>Date.now()){S.h.tok=o.t;S.h.nome=o.n;S.h.exp=o.e;S.logged=true;S.view='hoje'}}catch(e){}}
+if(REAL)hLoad();
+function hOut(msg){S.h.tok=null;S.logged=false;S.h.pat=null;S.h.pid=null;S.h.res=null;S.h.q='';S.h.rec=[];try{sessionStorage.removeItem('samia_rt')}catch(e){}S.err=msg||'';render()}
+async function hApi(path){
+  var r;try{r=await fetch(RAPI+path,{headers:{'X-Samia-Token':S.h.tok||''}})}catch(e){throw new Error('rede')}
+  if(r.status===401){hOut('Sua sessão terminou. Entre de novo.');throw new Error('sessao')}
+  if(!r.ok)throw new Error('http'+r.status);return r.json();
+}
+async function rLogin(){
+  var c=(($('#rcode')||{}).value||'').trim();if(!c||S.h.busy)return;
+  S.err='';S.h.busy=true;render();
+  try{var r=await fetch(RAPI+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})});
+    if(r.status===429)S.err='Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+    else if(!r.ok)S.err='Código incorreto.';
+    else{var d=await r.json();S.h.tok=d.token;S.h.nome=d.nome;S.h.exp=d.exp;hSave();S.logged=true;S.view='hoje';S.err=''}
+  }catch(e){S.err='Não consegui falar com o servidor. Verifique a internet e tente de novo.'}
+  S.h.busy=false;render({scroll:true});setTimeout(function(){var q=$('#hq');if(q)q.focus()},50);
+}
+function loginReal(){
+  var erro=S.err?'<div class="err" role="alert">'+esc(S.err)+'</div>':'';
+  return '<div class="login"><div class="l"><img src="'+LOGO+'" alt="SAM.IA"><h1>O paciente certo, com tudo, em segundos.</h1><p>Digite o nome. O SAM.IA traz do Feegow o resumo, a linha do tempo e o histórico.</p></div><div class="r"><h2>Entrar</h2><p class="sub">Use o código de acesso que a clínica entregou a você.</p><label class="lbl" for="rcode">Código de acesso<input class="in" id="rcode" type="password" autocomplete="off"></label>'+erro+'<button type="button" class="btn lg" data-act="rlogin"'+(S.h.busy?' disabled':'')+'>'+(S.h.busy?'Entrando…':'Entrar')+'</button><div class="sub">Acesso individual e registrado. Os dados vêm do Feegow em modo somente leitura.</div></div></div>';
+}
+function hz(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z]+/).filter(Boolean)}
+function hAge(n){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(n||''));if(!m)return '';var d=new Date(),a=d.getFullYear()-(+m[1]);if(d.getMonth()+1<+m[2]||(d.getMonth()+1===+m[2]&&d.getDate()<+m[3]))a--;return a}
+function hDays(iso){var t=Date.parse(String(iso).slice(0,10)+'T12:00:00');return isNaN(t)?null:Math.round((Date.now()-t)/86400000)}
+function hAgo(d){if(d==null)return '';if(d<=0)return 'hoje';if(d===1)return 'ontem';if(d<45)return 'há '+d+' dias';var m=Math.round(d/30.4);return m<24?'há '+m+' meses':'há '+Math.round(m/12)+' anos'}
+var hT=null;
+function hSearch(){
+  var q=S.h.q.trim();clearTimeout(hT);
+  if(q.length<3){S.h.res=null;S.h.busy=false;S.h.err='';hRes();return}
+  if(!REAL){var ws=hz(q);S.h.res=FG_DEMO.filter(function(p){var f=hz(p.nome);return ws.every(function(w){return f.some(function(x){return x.indexOf(w)>-1})})}).map(function(p){return {id:p.id,nome:p.nome,nasc:p.nasc}});S.h.busy=false;hRes();return}
+  S.h.busy=true;hRes();
+  hT=setTimeout(async function(){
+    try{var d=await hApi('/patients?q='+encodeURIComponent(q));if(S.h.q.trim()!==q)return;S.h.res=d.itens||[];S.h.err=''}
+    catch(e){if(e.message==='sessao')return;S.h.err='Não consegui buscar agora. Tente de novo em instantes.'}
+    S.h.busy=false;hRes();
+  },350);
+}
+function hResHtml(){
+  var h=S.h;
+  if(h.err)return '<div class="sub" style="color:#F5B7B1">'+esc(h.err)+'</div>';
+  if(h.busy)return '<div class="sub" style="color:#B9CFCB">Buscando…</div>';
+  if(h.res===null)return '';
+  if(!h.res.length)return '<div class="sub" style="color:#B9CFCB">Nenhum paciente encontrado. Confira o nome ou digite mais letras.</div>';
+  return '<div class="stack" style="gap:8px">'+h.res.map(function(r){var a=hAge(r.nasc);return '<button type="button" class="att" data-act="hopen" data-v="'+esc(r.id)+'" data-k="'+esc(r.nome)+'" style="color:var(--ink)"><div class="n">'+esc((r.nome||'P').charAt(0))+'</div><div style="text-align:left"><b style="color:var(--ink)">'+esc(r.nome)+'</b><small style="color:var(--mut)">'+(a!==''?a+' anos':'Idade não informada')+'</small></div></button>'}).join('')+'</div>';
+}
+function hRes(){var e=$('#hres');if(e)e.innerHTML=hResHtml()}
+function buscaHero(){
+  return '<section class="card dark" style="padding:28px 28px 22px"><div class="eyebrow" style="color:#7EE0CF">Prontuário Feegow'+(REAL?'':' · demonstração')+'</div><h2 style="margin:10px 0 6px;font-size:26px;color:#fff;line-height:1.2">Qual paciente você vai atender?</h2><div class="sub" style="color:#B9CFCB;margin-bottom:14px">Digite o nome e veja o resumo, a linha do tempo, a evolução e os contatos.'+(REAL?'':' Teste com "Exemplo".')+'</div><label class="lbl" for="hq" style="margin:0"><input class="in" id="hq" data-bind="hq" value="'+esc(S.h.q)+'" placeholder="Digite o nome do paciente" autocomplete="off" style="height:58px;font-size:18px;color:var(--ink)"></label><div id="hres" style="margin-top:12px" aria-live="polite">'+hResHtml()+'</div></section>';
+}
+function hojeReal(){
+  var hr=new Date().getHours(),sd=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';
+  var rec=S.h.rec.length?'<article class="card flat lst"><div style="padding:18px 22px 6px"><h2>Vistos nesta sessão</h2></div>'+S.h.rec.map(function(r){return '<button type="button" class="it" data-act="hopen" data-v="'+esc(r.id)+'" data-k="'+esc(r.nome)+'" style="width:100%;border:0;border-top:1px solid var(--line2);background:none;text-align:left"><div class="nm">'+esc(r.nome)+'</div></button>'}).join('')+'</article>':'';
+  return '<div class="page"><div class="head"><div class="t"><h1>'+sd+(S.h.nome?', '+esc(S.h.nome):'')+'</h1></div></div><div class="stack">'+buscaHero()+rec+'<div class="sub">Dados do Feegow em modo somente leitura. O SAM.IA não grava nada no prontuário. Cada consulta fica registrada no log de auditoria, com quem viu e qual paciente.</div></div></div>';
+}
+async function hOpen(id,nome){
+  if(!REAL){
+    var m={9001:'a',9003:'c'}[+id];
+    if(m){S.pac=m;S.pacTab='resumo';go('pacientes');return}
+    S.fg.sel=+id;S.fg.f='all';S.fg.open='';go('feegow');return;
+  }
+  S.h.pid=id;S.h.pat=null;S.h.load=true;S.h.lerr='';S.h.tab='resumo';S.h.tq='';S.fg.f='all';S.fg.open='';
+  S.h.rec=S.h.rec.filter(function(r){return String(r.id)!==String(id)});S.h.rec.unshift({id:id,nome:nome||''});S.h.rec=S.h.rec.slice(0,8);
+  go('fpac');
+  try{var d=await hApi('/patient?id='+encodeURIComponent(id));if(String(S.h.pid)!==String(id))return;S.h.pat=hProc(d)}
+  catch(e){if(e.message==='sessao')return;S.h.lerr='Não consegui carregar este paciente agora. Tente de novo.'}
+  S.h.load=false;render();
+}
+function hVitals(all){
+  var defs=[['peso','Peso','kg',/peso[^0-9]{0,15}(\d{2,3}(?:[.,]\d{1,2})?)/i,1],['pa','Pressão sistólica','mmHg',/\bPA[^0-9]{0,6}(\d{2,3})\s*[x\/]\s*(\d{2,3})/i,1],['gli','Glicemia','mg/dL',/glic[eê]mia[^0-9]{0,25}(\d{2,3})/i,1],['fc','Frequência cardíaca','bpm',/\bFC[^0-9]{0,4}(\d{2,3})/i,1]];
+  var out=[];
+  defs.forEach(function(df){
+    var pts=[];
+    all.forEach(function(e){
+      var txt=e.f.map(function(c){return c[1]}).join(' \n ');var m=df[3].exec(txt);
+      if(m){var v=parseFloat(String(m[1]).replace(',','.'));if(!isNaN(v))pts.push([e.date,v,df[0]==='pa'?m[1]+'/'+m[2]:String(m[1]).replace('.',',')])}
+    });
+    pts.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0});
+    if(pts.length)out.push({k:df[0],n:df[1],u:df[2],pts:pts});
+  });
+  return out;
+}
+function hProc(d){
+  var all=(d.tl||[]).map(function(e){return {id:e.id,kind:e.k,title:e.t,date:e.d,h:e.h,f:e.f}}).sort(function(a,b){return (a.date+(a.h||''))<(b.date+(b.h||''))?1:-1});
+  var by={};all.forEach(function(e){by[e.kind]=(by[e.kind]||0)+1});
+  return {cad:d.cad||{},all:all,by:by,ser:hVitals(all),lotes:fgLotes(all),pres:d.pres,agp:d.agp,agf:d.agf,st:d.st||{}};
+}
+function hChart(s){
+  var p=s.pts;if(p.length<2)return '';
+  var W=640,H=170,pl=44,pr=18,pt=18,pb=30,t0=Date.parse(p[0][0]),t1=Date.parse(p[p.length-1][0]);
+  var vs=p.map(function(x){return x[1]}),mn=Math.min.apply(null,vs),mx=Math.max.apply(null,vs);if(mn===mx){mn-=1;mx+=1}var pd=(mx-mn)*.18;mn-=pd;mx+=pd;
+  var X=function(t){return pl+(t1===t0?.5:(t-t0)/(t1-t0))*(W-pl-pr)},Y=function(v){return pt+(1-(v-mn)/(mx-mn))*(H-pt-pb)};
+  var line=p.map(function(x,i){return (i?'L':'M')+X(Date.parse(x[0])).toFixed(1)+' '+Y(x[1]).toFixed(1)}).join(' ');
+  var dots=p.map(function(x,i){var cx=X(Date.parse(x[0])).toFixed(1),cy=Y(x[1]).toFixed(1);return '<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="var(--acc)"/>'+((i===0||i===p.length-1||p.length<=6)?'<text x="'+cx+'" y="'+(cy-9)+'" text-anchor="'+(i===p.length-1&&p.length>1?'end':i===0?'start':'middle')+'" font-size="12" font-weight="700" fill="currentColor">'+esc(x[2])+'</text>':'')}).join('');
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Gráfico de '+esc(s.n)+'" style="width:100%;height:auto;display:block;color:var(--ink)"><line x1="'+pl+'" y1="'+(H-pb)+'" x2="'+(W-pr)+'" y2="'+(H-pb)+'" stroke="var(--line)"/><path d="'+line+'" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>'+dots+'<text x="'+pl+'" y="'+(H-8)+'" font-size="11" fill="currentColor" opacity=".6">'+fgDate(p[0][0])+'</text><text x="'+(W-pr)+'" y="'+(H-8)+'" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">'+fgDate(p[p.length-1][0])+'</text></svg>';
+}
+function hAgDate(it){var k=Object.keys(it),i,m;for(i=0;i<k.length;i++){if(/data|date/i.test(k[i])){m=/\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4}|\d{2}-\d{2}-\d{4}/.exec(it[k[i]]);if(m)return m[0]}}for(i=0;i<k.length;i++){m=/\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4}|\d{2}-\d{2}-\d{4}/.exec(it[k[i]]);if(m)return m[0]}return ''}
+function hAgHora(it){var k=Object.keys(it);for(var i=0;i<k.length;i++){if(/hor|hora|time/i.test(k[i])){var m=/\d{1,2}:\d{2}/.exec(it[k[i]]);if(m)return m[0]}}return ''}
+function hAgShow(d){if(!d)return '';var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d);return m?m[3]+'/'+m[2]+'/'+m[1]:d.replace(/-/g,'/')}
+function hAgTxt(it){return Object.keys(it).filter(function(k){return !/^(id|.*_id)$/i.test(k)&&String(it[k]).trim()!==''}).map(function(k){return '<span class="sub" style="display:inline-block;margin-right:12px"><b>'+esc(k.replace(/_/g,' '))+':</b> '+esc(it[k])+'</span>'}).join('')}
+function hGen(v,dep){
+  dep=dep||0;if(v==null)return '';
+  if(Array.isArray(v))return v.map(function(x){return '<div class="card flat" style="padding:12px 16px;margin-top:8px">'+hGen(x,dep+1)+'</div>'}).join('');
+  if(typeof v==='object')return Object.keys(v).filter(function(k){return !/^(paciente_id|paciente_cpf)$/i.test(k)}).map(function(k){var x=v[k];return (typeof x==='object'&&x!==null)?'<div style="margin-top:6px"><div class="sub" style="font-weight:700">'+esc(k.replace(/_/g,' '))+'</div>'+hGen(x,dep+1)+'</div>':'<div style="margin-top:4px"><span class="sub"><b>'+esc(k.replace(/_/g,' '))+':</b></span> '+esc(x)+'</div>'}).join('');
+  return esc(v);
+}
+function hFirstDate(list){return list&&list.length?hAgDate(list[0]):''}
+function tabResumoR(h){
+  var c=h.cad,all=h.all,by=h.by,ate=all.filter(function(e){return e.kind==='evolucao'||e.kind==='procedimento'})[0];
+  var d=ate?hDays(ate.date):null,idade=hAge(c.nasc);
+  var peso=h.ser.filter(function(s){return s.k==='peso'})[0],pa=h.ser.filter(function(s){return s.k==='pa'})[0];
+  var nx=h.agf&&h.agf.length?h.agf[0]:null,nxd=nx?hAgDate(nx):'';
+  var N={evolucao:'evoluções',procedimento:'procedimentos',enfermagem:'registros de enfermagem',prescricao:'prescrições',importado:'registros importados',exame:'pedidos de exame',outro:'outros'};
+  var parts=Object.keys(N).filter(function(k){return by[k]}).map(function(k){return by[k]+' '+N[k]});
+  var fr=[(c.nome||'Paciente')+(idade!==''?', '+idade+' anos':'')+'.'];
+  if(all.length){var pr=all[all.length-1];fr.push('No Feegow desde '+fgDate(pr.date)+', com '+all.length+' registros ('+parts.join(', ')+').')}else fr.push('Nenhum registro no Feegow.');
+  if(ate)fr.push('Último atendimento em '+fgDate(ate.date)+' ('+ate.title+'), '+hAgo(d)+'.');
+  if(peso){var lp=peso.pts[peso.pts.length-1];fr.push('Último peso registrado: '+lp[2]+' kg em '+fgDate(lp[0])+'.'+(peso.pts.length>1?' Primeiro registro: '+peso.pts[0][2]+' kg em '+fgDate(peso.pts[0][0])+'.':''))}
+  if(pa){var la=pa.pts[pa.pts.length-1];fr.push('Última pressão: '+la[2]+' mmHg em '+fgDate(la[0])+'.')}
+  if(h.lotes.length){var ll=h.lotes[0];fr.push('Último lote registrado: '+ll.l+' (validade '+ll.v+').')}
+  if(nx)fr.push('Próximo agendamento: '+hAgShow(nxd)+(hAgHora(nx)?' às '+hAgHora(nx):'')+'.');
+  var kp='<div><small>Último atendimento</small><b style="font-size:22px">'+(ate?fgDate(ate.date):'—')+'</b><small>'+(ate?hAgo(d):'sem registro')+'</small></div><div><small>Evoluções</small><b style="font-size:22px">'+(by.evolucao||0)+'</b><small>registradas</small></div><div><small>Procedimentos</small><b style="font-size:22px">'+(by.procedimento||0)+'</b><small>registrados</small></div><div><small>Próximo agendamento</small><b style="font-size:22px">'+(nxd?hAgShow(nxd):(h.agf===null?'indisponível':'nenhum'))+'</b><small>'+(nx&&hAgHora(nx)?hAgHora(nx):'')+'</small></div>'+(peso?'<div><small>Peso</small><b style="font-size:22px">'+peso.pts[peso.pts.length-1][2]+' kg</b><small>'+fgDate(peso.pts[peso.pts.length-1][0])+'</small></div>':'<div><small>Registros</small><b style="font-size:22px">'+all.length+'</b><small>no Feegow</small></div>');
+  var cel=String(c.cel||'').replace(/[^0-9\/ ]/g,'').split('/')[0].replace(/\D/g,'');
+  var wa=cel&&cel.length>=10?'https://wa.me/'+(cel.length<=11?'55'+cel:cel):'';
+  var lastP=h.pres&&Array.isArray(h.pres.prescricoes)&&h.pres.prescricoes.length?h.pres.prescricoes[0]:null;
+  var rows=[['Celular',c.cel||'Não informado'],['E-mail',c.email||'Não informado'],['Cidade',c.cidade||'—'],['Último atendimento',ate?fgDate(ate.date)+' · '+ate.title:'—'],['Próximo agendamento',nx?hAgShow(nxd)+(hAgHora(nx)?' às '+hAgHora(nx):''):(h.agf===null?'Agenda indisponível agora':'Nenhum agendado')]];
+  var contCard='<div class="card stack" style="gap:10px"><h2>Pontos de contato</h2>'+rows.map(function(r){return '<div class="row" style="justify-content:space-between;gap:12px;border-top:1px solid var(--line2);padding-top:8px"><span class="sub">'+r[0]+'</span><b style="text-align:right">'+esc(r[1])+'</b></div>'}).join('')+'<div class="row wrap" style="gap:8px">'+(wa?'<a class="btn soft" href="'+wa+'" target="_blank" rel="noopener">Abrir WhatsApp</a>':'')+(c.cel?'<button type="button" class="btn ghost" data-act="hcopy" data-v="'+esc(c.cel)+'">Copiar celular</button>':'')+'<button type="button" class="btn ghost" data-act="htab" data-v="agenda">Ver agenda</button></div></div>';
+  var at=[];
+  if(ate&&d>180)at.push(['warn','Sem atendimento '+hAgo(d)]);
+  if(h.agf!==null&&!(h.agf&&h.agf.length))at.push(['warn','Sem retorno agendado']);
+  var lv=h.lotes.filter(function(l){return l.a});if(lv.length)at.push(['bad',lv.length+' lote(s) com validade anterior à data do registro']);
+  if(h.agf===null||h.agp===null)at.push(['','Agenda indisponível agora']);
+  if(h.pres===null)at.push(['','Prescrições detalhadas indisponíveis agora']);
+  var atCard='<div class="card stack" style="gap:10px"><h2>Pontos de atenção</h2>'+(at.length?'<div class="row wrap" style="gap:6px">'+at.map(function(x){return '<span class="pill '+x[0]+'">'+esc(x[1])+'</span>'}).join('')+'</div>':'<div class="sub">Nada a destacar nos registros.</div>')+'<div class="sub">Fatos extraídos dos registros do Feegow. A leitura clínica é da médica.</div></div>';
+  return '<div class="stack"><div class="card tint stack" style="gap:8px"><div class="row wrap"><h2>Resumo</h2>'+CT+'</div><div style="line-height:1.55">'+esc(fr.join(' '))+'</div><div class="sub">Montado automaticamente a partir dos registros. Confira no prontuário antes de decidir.</div></div><div class="pk">'+kp+'</div><div class="grid2">'+contCard+atCard+'</div></div>';
+}
+function tabEvolR(h){
+  if(!h.ser.length)return '<div class="card flat"><b>Nenhuma medida encontrada nos textos.</b><div class="sub" style="margin-top:6px">Procurei peso, pressão, glicemia e frequência cardíaca nos campos de texto do prontuário.</div></div>';
+  return '<div class="stack">'+h.ser.map(function(s){
+    var last=s.pts[s.pts.length-1],rows=s.pts.slice().reverse().slice(0,12).map(function(p){return '<tr><td>'+fgDate(p[0])+'</td><td class="num"><b>'+esc(p[2])+'</b> <span class="sub">'+s.u+'</span></td></tr>'}).join('');
+    return '<div class="card stack" style="gap:10px"><div class="row wrap"><h2>'+esc(s.n)+'</h2><span class="sub sp">Último: '+esc(last[2])+' '+s.u+' em '+fgDate(last[0])+' · '+s.pts.length+(s.pts.length===1?' registro':' registros')+'</span></div>'+hChart(s)+'<div style="overflow-x:auto"><table class="table"><thead><tr><th>Data</th><th>Valor</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'}).join('')+'<div class="sub">Valores extraídos automaticamente do texto dos registros. Confira no Feegow antes de usar clinicamente.</div></div>';
+}
+function tabPresR(h){
+  if(h.pres===null)return '<div class="card flat"><b>Não consegui carregar as prescrições agora.</b></div>';
+  var p=h.pres,list=Array.isArray(p)?p:(Array.isArray(p.prescricoes)?p.prescricoes:(Array.isArray(p.content)?p.content:(Object.keys(p).length?[p]:[])));
+  var old=h.all.filter(function(e){return e.kind==='prescricao'});
+  return '<div class="stack"><div class="card stack" style="gap:6px"><h2>Prescrições dos últimos 6 meses</h2>'+(list.length?hGen(list):'<div class="sub">Nenhuma prescrição estruturada neste período.</div>')+'</div>'+(old.length?'<div class="card stack" style="gap:6px"><h2>Prescrições na linha do tempo</h2><div class="sub">'+old.length+' registros. Abra a aba Linha do tempo e filtre por Prescrições para ver o texto.</div><div><button type="button" class="btn ghost" data-act="hgoprescr">Ver na linha do tempo</button></div></div>':'')+'</div>';
+}
+function tabAgR(h){
+  var blk=function(t,l,vazio){return '<div class="card stack" style="gap:8px"><h2>'+t+'</h2>'+(l===null?'<div class="sub">Indisponível agora.</div>':(l.length?l.map(function(it){var d=hAgDate(it),hh=hAgHora(it);return '<div class="card flat" style="padding:12px 16px"><div class="row wrap" style="gap:8px;justify-content:space-between"><b>'+esc(hAgShow(d)||'Sem data')+(hh?' · '+esc(hh):'')+'</b></div><div style="margin-top:4px">'+hAgTxt(it)+'</div></div>'}).join(''):'<div class="sub">'+vazio+'</div>')+'</div>')};
+  return '<div class="stack">'+blk('Próximos agendamentos',h.agf,'Nenhum agendamento futuro nos próximos 6 meses.')+blk('Últimos 6 meses',h.agp,'Nenhum agendamento nos últimos 6 meses.')+'</div>';
+}
+function tabTlR(h){
+  var q=hz(S.h.tq),all=q.length?h.all.filter(function(e){var t=hz(e.title+' '+e.f.map(function(c){return c[0]+' '+c[1]}).join(' '));return q.every(function(w){return t.some(function(x){return x.indexOf(w)>-1})})}):h.all;
+  var P=fgPanelFrom(all,h.all);
+  return '<div class="stack"><label class="lbl" for="htq"><span class="sub">Buscar no prontuário (produto, lote, região, palavra)</span><input class="in" id="htq" data-bind="htq" value="'+esc(S.h.tq)+'" placeholder="Ex.: lote, bioestimulador, glúteo" autocomplete="off"></label><div class="row wrap" style="gap:6px">'+P.chips+'</div><div class="stack">'+P.tl+'</div>'+P.tab+'</div>';
+}
+function fpac(){
+  var h=S.h;
+  if(h.load)return '<div class="page"><div class="head"><div class="t"><h1>Carregando paciente…</h1><div class="sub">Buscando no Feegow. Pode levar alguns segundos.</div></div></div></div>';
+  if(h.lerr||!h.pat)return '<div class="page"><div class="head"><div class="t"><h1>Paciente</h1></div></div><div class="card stack"><div>'+esc(h.lerr||'Nenhum paciente aberto.')+'</div><div class="row wrap" style="gap:8px"><button type="button" class="btn" data-act="hnew">Buscar outro paciente</button>'+(h.pid?'<button type="button" class="btn ghost" data-act="hrefresh">Tentar de novo</button>':'')+'</div></div></div>';
+  var p=h.pat,c=p.cad,idade=hAge(c.nasc);
+  var tabs={resumo:'Resumo',linha:'Linha do tempo',evol:'Evolução',pres:'Prescrições',agenda:'Agenda'};
+  var cur=tabs[h.tab]?h.tab:'resumo';
+  var head='<div class="row wrap" style="gap:16px;align-items:center"><div class="avt">'+esc((c.nome||'P').charAt(0))+'</div><div style="flex:1;min-width:220px"><div style="font-size:24px;font-weight:800;letter-spacing:-.01em">'+esc(c.nome||'Paciente')+'</div><div class="sub">'+(idade!==''?idade+' anos':'')+(c.sexo?' · '+esc(c.sexo):'')+' · Fonte: Feegow, somente leitura</div></div><div class="row wrap" style="gap:8px"><button type="button" class="btn ghost" data-act="hrefresh">Atualizar</button><button type="button" class="btn" data-act="hnew">Buscar outro paciente</button></div></div>';
+  var tb='<div class="tabs" role="tablist">'+Object.keys(tabs).map(function(k){return '<button type="button" role="tab" aria-selected="'+(cur===k)+'" class="tab'+(cur===k?' on':'')+'" data-act="htab" data-v="'+k+'">'+tabs[k]+'</button>'}).join('')+'</div>';
+  var body=cur==='resumo'?tabResumoR(p):cur==='linha'?tabTlR(p):cur==='evol'?tabEvolR(p):cur==='pres'?tabPresR(p):tabAgR(p);
+  return '<div class="page"><div class="card stack">'+head+tb+body+'</div></div>';
+}
+
+var VIEWS={fpac:fpac,feegow:feegow,hoje:hoje,agenda:agenda,pacientes:pacientes,consulta:consulta,revisao:revisao,assinatura:assinatura,inovacoes:inovacoes,feedback:feedback};
 
 /* ---------- render ---------- */
 function render(opts){
   var root=$('#app');if(location.hash==='#cifrar'){root.innerHTML=genView();return}
-  root.innerHTML=(S.logged?shell((VIEWS[S.view]||hoje)()):login())+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
+  root.innerHTML=(S.logged?shell((VIEWS[S.view]||hoje)()):(REAL?loginReal():login()))+(S.toast?'<div class="toast" role="status">'+esc(S.toast)+'</div>':'');
   if(opts&&opts.scroll)window.scrollTo(0,0);
   var t=$('#trans');if(t)t.scrollTop=t.scrollHeight;
   if(S.view==='revisao'&&S.sel){var f=$('.fala.hl');if(f&&f.scrollIntoView){try{f.scrollIntoView({block:'nearest'})}catch(e){}}}
@@ -1434,6 +1614,14 @@ document.addEventListener('click',function(e){
   var a=el.getAttribute('data-act'),v=el.getAttribute('data-v'),k=el.getAttribute('data-k');
   if(el.tagName==='INPUT'&&el.type==='checkbox'){/* tratado em change */return}
   switch(a){
+    case 'rlogin':rLogin();break;
+    case 'hout':hOut('');break;
+    case 'hopen':hOpen(v,k);break;
+    case 'hnew':S.h.q='';S.h.res=null;S.h.pat=null;go('hoje');setTimeout(function(){var q=$('#hq');if(q)q.focus()},50);break;
+    case 'hrefresh':if(S.h.pid)hOpen(S.h.pid,(S.h.pat&&S.h.pat.cad.nome)||'');break;
+    case 'htab':S.h.tab=v;render();break;
+    case 'hgoprescr':S.h.tab='linha';S.fg.f='prescricao';render();break;
+    case 'hcopy':try{navigator.clipboard.writeText(v).then(function(){toast('Celular copiado')},function(){toast('Não consegui copiar')})}catch(x){toast('Não consegui copiar')}break;
     case 'fgsel':S.fg.sel=+v;S.fg.f='all';S.fg.open='';render();break;
     case 'fgfilt':S.fg.f=v;S.fg.open='';render();break;
     case 'fgopen':S.fg.open=(S.fg.open===v?'':v);render();break;
@@ -1521,9 +1709,12 @@ document.addEventListener('change',function(e){
   if(a==='model'){S.model=el.value}
   if(a==='ptog'){var pp=S.pendAI[+el.getAttribute('data-k')];if(pp)pp.on=el.checked}
 });
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='rcode'){e.preventDefault();rLogin()}});
 document.addEventListener('input',function(e){
   var el=e.target,b=el.getAttribute&&el.getAttribute('data-bind');if(!b)return;
   if(b==='busca'){S.busca=el.value;render();var n=$('#busca');n.focus();n.setSelectionRange(el.value.length,el.value.length);return}
+  if(b==='hq'){S.h.q=el.value;hSearch();return}
+  if(b==='htq'){S.h.tq=el.value;render();var tq=$('#htq');if(tq){tq.focus();tq.setSelectionRange(el.value.length,el.value.length)}return}
   if(b==='fgq'){S.fg.q=el.value;render();var fq=$('#fgq');if(fq){fq.focus();fq.setSelectionRange(el.value.length,el.value.length)}return}
   if(b==='zapnum'){S.zap=el.value;return}
   if(b==='pgm'){S.pgm=el.value;return}
