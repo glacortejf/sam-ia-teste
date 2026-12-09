@@ -1360,7 +1360,7 @@ async function hOpen(id,nome){
     if(m){S.pac=m;S.pacTab='resumo';go('pacientes');return}
     S.fg.sel=+id;S.fg.f='all';S.fg.open='';go('feegow');return;
   }
-  S.h.pid=id;S.h.pat=null;S.h.load=true;S.h.lerr='';S.h.tab='resumo';S.h.tq='';S.fg.f='all';S.fg.open='';
+  S.h.pid=id;S.h.pat=null;S.h.load=true;S.h.exm='';S.h.exd='';S.h.extxt='';S.h.exsel=null;S.h.lerr='';S.h.tab='resumo';S.h.tq='';S.fg.f='all';S.fg.open='';
   S.h.rec=S.h.rec.filter(function(r){return String(r.id)!==String(id)});S.h.rec.unshift({id:id,nome:nome||''});S.h.rec=S.h.rec.slice(0,8);
   go('fpac');
   try{var d=await hApi('/patient?id='+encodeURIComponent(id));if(String(S.h.pid)!==String(id))return;S.h.pat=hProc(d)}
@@ -1424,8 +1424,8 @@ function tabResumoR(h){
   var cel=String(c.cel||'').replace(/[^0-9\/ ]/g,'').split('/')[0].replace(/\D/g,'');
   var wa=cel&&cel.length>=10?'https://wa.me/'+(cel.length<=11?'55'+cel:cel):'';
   var lastP=h.pres&&Array.isArray(h.pres.prescricoes)&&h.pres.prescricoes.length?h.pres.prescricoes[0]:null;
-  var rows=[['Celular',c.cel||'Não informado'],['E-mail',c.email||'Não informado'],['Cidade',c.cidade||'—'],['Último atendimento',ate?fgDate(ate.date)+' · '+ate.title:'—'],['Próximo agendamento',nx?hAgShow(nxd)+(hAgHora(nx)?' às '+hAgHora(nx):''):(h.agf===null?'Agenda indisponível agora':'Nenhum agendado')]];
-  var contCard='<div class="card stack" style="gap:10px"><h2>Pontos de contato</h2>'+rows.map(function(r){return '<div class="row" style="justify-content:space-between;gap:12px;border-top:1px solid var(--line2);padding-top:8px"><span class="sub">'+r[0]+'</span><b style="text-align:right">'+esc(r[1])+'</b></div>'}).join('')+'<div class="row wrap" style="gap:8px">'+(wa?'<a class="btn soft" href="'+wa+'" target="_blank" rel="noopener">Abrir WhatsApp</a>':'')+(c.cel?'<button type="button" class="btn ghost" data-act="hcopy" data-v="'+esc(c.cel)+'">Copiar celular</button>':'')+'<button type="button" class="btn ghost" data-act="htab" data-v="agenda">Ver agenda</button></div></div>';
+  var rows=[['Cidade',c.cidade||'—'],['Último atendimento',ate?fgDate(ate.date)+' · '+ate.title:'—'],['Próximo agendamento',nx?hAgShow(nxd)+(hAgHora(nx)?' às '+hAgHora(nx):''):(h.agf===null?'Agenda indisponível agora':'Nenhum agendado')]];
+  var contCard='<div class="card stack" style="gap:10px"><h2>Agenda e histórico</h2>'+rows.map(function(r){return '<div class="row" style="justify-content:space-between;gap:12px;border-top:1px solid var(--line2);padding-top:8px"><span class="sub">'+r[0]+'</span><b style="text-align:right">'+esc(r[1])+'</b></div>'}).join('')+'<div class="row wrap" style="gap:8px">'+'<button type="button" class="btn ghost" data-act="htab" data-v="agenda">Ver agenda</button></div></div>';
   var at=[];
   if(ate&&d>180)at.push(['warn','Sem atendimento '+hAgo(d)]);
   if(h.agf!==null&&!(h.agf&&h.agf.length))at.push(['warn','Sem retorno agendado']);
@@ -1433,7 +1433,7 @@ function tabResumoR(h){
   if(h.agf===null||h.agp===null)at.push(['','Agenda indisponível agora']);
   if(h.pres===null)at.push(['','Prescrições detalhadas indisponíveis agora']);
   var atCard='<div class="card stack" style="gap:10px"><h2>Pontos de atenção</h2>'+(at.length?'<div class="row wrap" style="gap:6px">'+at.map(function(x){return '<span class="pill '+x[0]+'">'+esc(x[1])+'</span>'}).join('')+'</div>':'<div class="sub">Nada a destacar nos registros.</div>')+'<div class="sub">Fatos extraídos dos registros do Feegow. A leitura clínica é da médica.</div></div>';
-  return '<div class="stack"><div class="card tint stack" style="gap:8px"><div class="row wrap"><h2>Resumo</h2>'+CT+'</div><div style="line-height:1.55">'+esc(fr.join(' '))+'</div><div class="sub">Montado automaticamente a partir dos registros. Confira no prontuário antes de decidir.</div></div><div class="pk">'+kp+'</div><div class="grid2">'+contCard+atCard+'</div></div>';
+  return '<div class="stack"><div class="card tint stack" style="gap:8px"><div class="row wrap"><h2>Resumo</h2>'+CT+'</div><div style="line-height:1.55">'+esc(fr.join(' '))+'</div><div class="sub">Montado automaticamente a partir dos registros. Confira no prontuário antes de decidir.</div></div><div class="pk">'+kp+'</div><div class="grid2">'+contCard+atCard+'</div>'+hExtras(h)+'</div>';
 }
 function tabEvolR(h){
   if(!h.ser.length)return '<div class="card flat"><b>Nenhuma medida encontrada nos textos.</b><div class="sub" style="margin-top:6px">Procurei peso, pressão, glicemia e frequência cardíaca nos campos de texto do prontuário.</div></div>';
@@ -1456,16 +1456,128 @@ function tabTlR(h){
   var P=fgPanelFrom(all,h.all);
   return '<div class="stack"><label class="lbl" for="htq"><span class="sub">Buscar no prontuário (produto, lote, região, palavra)</span><input class="in" id="htq" data-bind="htq" value="'+esc(S.h.tq)+'" placeholder="Ex.: lote, bioestimulador, glúteo" autocomplete="off"></label><div class="row wrap" style="gap:6px">'+P.chips+'</div><div class="stack">'+P.tl+'</div>'+P.tab+'</div>';
 }
+/* ---------- Exames (comparativo por data) e painel ampliado ---------- */
+var EXC=[
+ ['tsh','TSH','mUI/L',0.4,4.0,/^tsh$|horm.*tireo/],
+ ['t4l','T4 livre','ng/dL',0.7,1.8,/^t4 ?livre|^t4l$|^t4 l/],
+ ['t3l','T3 livre','pg/mL',2.3,4.2,/^t3 ?livre|^t3l$/],
+ ['gli','Glicemia de jejum','mg/dL',70,99,/glicemia|^glicose/],
+ ['a1c','HbA1c','%',null,5.6,/hba1c|hb glicada|hemoglobina glicada|glicada/],
+ ['ins','Insulina de jejum','µUI/mL',2,25,/^insulina/],
+ ['homa','HOMA-IR','',null,2.7,/homa/],
+ ['ct','Colesterol total','mg/dL',null,190,/colesterol total|^ct$|^colesterol$/],
+ ['ldl','LDL','mg/dL',null,130,/ldl/],
+ ['hdl','HDL','mg/dL',40,null,/hdl/],
+ ['tg','Triglicérides','mg/dL',null,150,/triglic|^tg$/],
+ ['vitd','Vitamina D (25-OH)','ng/mL',30,100,/vitamina d|25 ?oh|^vit d/],
+ ['b12','Vitamina B12','pg/mL',200,900,/b12|cobalamina/],
+ ['fer','Ferritina','ng/mL',null,null,/ferritina/],
+ ['cre','Creatinina','mg/dL',null,null,/creatinina/],
+ ['tgo','TGO (AST)','U/L',null,40,/^tgo|^ast$/],
+ ['tgp','TGP (ALT)','U/L',null,41,/^tgp|^alt$/],
+ ['pcr','PCR','mg/L',null,5,/^pcr|proteina c/],
+ ['testo','Testosterona total','ng/dL',null,null,/testosterona total|^testosterona$/],
+ ['hb','Hemoglobina','g/dL',null,null,/^hemoglobina$|^hb$/]
+];
+function exNum(s){s=String(s).replace(/\s/g,'');if(s.indexOf(',')>-1)s=s.replace(/\./g,'').replace(',','.');var v=parseFloat(s);return isNaN(v)?null:v}
+function exKey(){return 'samia_ex_'+S.h.pid}
+function exLoad(){try{return JSON.parse(localStorage.getItem(exKey())||'[]')}catch(e){return[]}}
+function exSave(a){try{localStorage.setItem(exKey(),JSON.stringify(a));return true}catch(e){return false}}
+function exCat(nome){var n=String(nome).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();for(var i=0;i<EXC.length;i++)if(EXC[i][5].test(n))return EXC[i];return null}
+function exParse(txt,d){
+  var out=[],bad=[];
+  String(txt).split(/\n/).forEach(function(l){
+    l=l.trim();if(!l)return;
+    var m=/^[-•*]?\s*(.+?)\s*(?:[:=;]|\t|\s)\s*([<>]?)\s*(-?\d+(?:[.,]\d+)*)\s*(.*)$/.exec(l);
+    if(!m){bad.push(l);return}
+    var nome=m[1].replace(/[:=;]+$/,'').trim(),v=exNum(m[3]);if(v==null||!nome){bad.push(l);return}
+    var rest=m[4]||'',rf=/(?:ref\w*\.?:?\s*|\()\s*([<≤>≥]?)\s*(\d[\d.,]*)\s*(?:[-–]\s*(\d[\d.,]*))?\s*\)?/i.exec(rest);
+    var unit=rest.replace(rf?rf[0]:'','').trim().split(/\s+/)[0]||'';
+    var c=exCat(nome),lo=c?c[3]:null,hi=c?c[4]:null;
+    if(rf){var a=exNum(rf[2]),b=rf[3]?exNum(rf[3]):null;if(b!=null){lo=a;hi=b}else if(/[<≤]/.test(rf[1])){lo=null;hi=a}else if(/[>≥]/.test(rf[1])){lo=a;hi=null}}
+    out.push({d:d,k:c?c[0]:'x:'+hz(nome).join(''),n:c?c[1]:nome,v:v,tx:(m[2]||'')+m[3].replace('.',','),u:unit||(c?c[2]:''),lo:lo,hi:hi});
+  });
+  return {ok:out,bad:bad};
+}
+function exOut(e){return (e.lo!=null&&e.v<e.lo)||(e.hi!=null&&e.v>e.hi)}
+function exRef(e){if(e.lo!=null&&e.hi!=null)return String(e.lo).replace('.',',')+'–'+String(e.hi).replace('.',',');if(e.hi!=null)return '≤ '+String(e.hi).replace('.',',');if(e.lo!=null)return '≥ '+String(e.lo).replace('.',',');return '—'}
+function exAdd(){
+  var d=($('#exd')||{}).value||'',t=($('#ext')||{}).value||'';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){S.h.exm='Informe a data da coleta.';render();return}
+  var r=exParse(t,d);
+  if(!r.ok.length){S.h.exm='Não encontrei nenhum resultado. Use uma linha por exame, por exemplo: TSH 2,3 mUI/L';render();return}
+  var cur=exLoad();
+  r.ok.forEach(function(n){cur=cur.filter(function(e){return !(e.d===n.d&&e.k===n.k)});cur.push(n)});
+  exSave(cur);S.h.exm=r.ok.length+' resultado(s) salvo(s) em '+fgDate(d)+'.'+(r.bad.length?' Não entendi '+r.bad.length+' linha(s): '+r.bad.slice(0,3).join(' | '):'');S.h.exd=d;S.h.extxt=r.bad.join('\n');
+  render();
+}
+function exDelDate(d){exSave(exLoad().filter(function(e){return e.d!==d}));S.h.exm='Coleta de '+fgDate(d)+' removida deste navegador.';render()}
+function exCsv(){var a=exLoad().sort(function(x,y){return x.d<y.d?-1:1});return 'data;exame;valor;unidade;referencia\n'+a.map(function(e){return [e.d,e.n,String(e.v).replace('.',','),e.u,exRef(e)].join(';')}).join('\n')}
+function tabExR(h){
+  var ex=exLoad(),dates=[],keys=[],g={};
+  ex.forEach(function(e){if(dates.indexOf(e.d)<0)dates.push(e.d);if(!g[e.k]){g[e.k]=[];keys.push(e.k)}g[e.k].push(e)});
+  dates.sort().reverse();
+  var ord=EXC.map(function(c){return c[0]});keys.sort(function(a,b){var i=ord.indexOf(a),j=ord.indexOf(b);return (i<0?99:i)-(j<0?99:j)});
+  var sel=S.h.exsel&&g[S.h.exsel]?S.h.exsel:null;
+  var tbl='';
+  if(ex.length){
+    var head='<tr><th>Exame</th>'+dates.map(function(d){return '<th>'+fgDate(d).slice(0,5)+'/'+d.slice(2,4)+' <button type="button" class="btn ghost sm" data-act="exdel" data-v="'+d+'" aria-label="Remover coleta '+fgDate(d)+'" style="padding:0 6px;min-height:0">×</button></th>'}).join('')+'<th>Referência</th></tr>';
+    var rows=keys.map(function(k){
+      var L=g[k].slice().sort(function(a,b){return a.d<b.d?1:-1}),f=L[0];
+      var cells=dates.map(function(d,i){
+        var e=L.filter(function(x){return x.d===d})[0];if(!e)return '<td class="sub">—</td>';
+        var prev=null;for(var j=i+1;j<dates.length;j++){var p=L.filter(function(x){return x.d===dates[j]})[0];if(p){prev=p;break}}
+        var dl=prev?(e.v>prev.v?'▲ ':e.v<prev.v?'▼ ':'■ ')+String(Math.round(Math.abs(e.v-prev.v)*100)/100).replace('.',','):'';
+        return '<td class="num">'+(exOut(e)?'<span class="pill bad">'+esc(e.tx)+'</span>':'<b>'+esc(e.tx)+'</b>')+(dl?'<div class="sub" style="font-size:11px">'+dl+'</div>':'')+'</td>'}).join('');
+      return '<tr><td><button type="button" data-act="exsel" data-v="'+esc(k)+'" style="all:unset;cursor:pointer;font-weight:700;text-decoration:underline dotted">'+esc(f.n)+'</button> <span class="sub">'+esc(f.u)+'</span></td>'+cells+'<td class="sub">'+exRef(f)+'</td></tr>'}).join('');
+    tbl='<div class="card flat" style="overflow-x:auto;padding:0"><table class="table">'+head+rows+'</table></div><div class="sub">Colunas da mais recente para a mais antiga. Em vermelho: fora da referência. A seta compara com a coleta anterior. Clique no nome do exame para ver o gráfico.</div>';
+  }else tbl='<div class="card flat"><b>Nenhum resultado lançado para este paciente ainda.</b><div class="sub" style="margin-top:6px">O Feegow entrega os pedidos de exame, mas não os resultados. Lance os valores abaixo e o SAM.IA monta o comparativo por data.</div></div>';
+  var graf='';
+  if(sel){var L=g[sel].slice().sort(function(a,b){return a.d<b.d?-1:1});graf='<div class="card stack" style="gap:10px"><div class="row wrap"><h2>'+esc(L[0].n)+'</h2><span class="sub sp">Referência: '+exRef(L[L.length-1])+' '+esc(L[0].u)+'</span></div>'+(L.length>1?hChart({n:L[0].n,pts:L.map(function(e){return [e.d,e.v,e.tx]})}):'<div class="sub">Só uma coleta. O gráfico aparece a partir da segunda.</div>')+'</div>'}
+  var reqs=h.all.filter(function(e){return e.kind==='prescricao'&&e.f.some(function(c){return /solicito/i.test(c[1])})}).slice(0,8);
+  var rq='<div class="card stack" style="gap:8px"><h2>Exames pedidos no Feegow</h2>'+(reqs.length?reqs.map(function(e){
+      var tx=e.f.map(function(c){return c[1]}).join(' ').replace(/\s+/g,' ').replace(/^.*?SOLICITO\s*(\(SOLICITO\))?/i,'').trim();
+      var com=ex.some(function(x){return x.d>=e.date});
+      return '<div class="row wrap" style="gap:8px;border-top:1px solid var(--line2);padding-top:8px;align-items:flex-start"><span class="pill">'+fgDate(e.date)+'</span><div style="flex:1;min-width:200px;line-height:1.45">'+esc(tx.slice(0,260))+(tx.length>260?'…':'')+'</div><span class="pill '+(com?'':'warn')+'">'+(com?'há resultado lançado depois':'sem resultado lançado')+'</span></div>'}).join(''):'<div class="sub">Nenhum pedido de exame encontrado nos registros.</div>')+'</div>';
+  var hoje=new Date().toISOString().slice(0,10);
+  var form='<div class="card stack" style="gap:10px"><h2>Lançar resultados</h2><div class="sub">Uma linha por exame. Pode copiar do laudo e colar. Exemplos: <b>TSH 2,3 mUI/L</b> · <b>Glicemia 92</b> · <b>Ferritina 85 ng/mL (30-400)</b>. Se não informar a referência, uso a padrão de adultos quando o exame é conhecido.</div><div class="row wrap" style="gap:12px;align-items:flex-end"><label class="lbl" for="exd" style="max-width:200px">Data da coleta<input class="in" id="exd" type="date" max="'+hoje+'" value="'+esc(S.h.exd||'')+'"></label></div><label class="lbl" for="ext">Resultados<textarea class="in" id="ext" rows="7" placeholder="TSH 2,3 mUI/L&#10;HbA1c 5,4 %&#10;Vitamina D 28 ng/mL">'+esc(S.h.extxt||'')+'</textarea></label>'+(S.h.exm?'<div class="sub" role="status"><b>'+esc(S.h.exm)+'</b></div>':'')+'<div class="row wrap" style="gap:8px"><button type="button" class="btn" data-act="exadd">Salvar resultados</button>'+(ex.length?'<button type="button" class="btn ghost" data-act="excopy">Copiar tudo (planilha)</button>':'')+'</div><div class="sub">Os resultados ficam salvos neste navegador, neste computador. Para guardar no servidor e ler laudos em PDF automaticamente, falta a etapa jurídica de LGPD.</div></div>';
+  return '<div class="stack">'+tbl+graf+rq+form+'</div>';
+}
+function hFmtTel(n){var d=String(n).replace(/\D/g,'');if(d.length===11)return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);if(d.length===10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return n}
+function hMed(a){a=a.slice().sort(function(x,y){return x-y});var m=Math.floor(a.length/2);return a.length?(a.length%2?a[m]:Math.round((a[m-1]+a[m])/2)):null}
+function hExtras(h){
+  var c=h.cad,A=h.all;
+  var dts=[];A.forEach(function(e){if((e.kind==='evolucao'||e.kind==='procedimento'||e.kind==='enfermagem')&&dts.indexOf(e.date)<0)dts.push(e.date)});dts.sort();
+  var gaps=[];for(var i=1;i<dts.length;i++){var g2=(Date.parse(dts[i])-Date.parse(dts[i-1]))/86400000;gaps.push(Math.round(g2))}
+  var med=hMed(gaps),last=dts.length?hDays(dts[dts.length-1]):null;
+  var ano=new Date().getFullYear(),y12=dts.filter(function(d){return hDays(d)<=365}).length;
+  var porAno={};dts.forEach(function(d){var y=d.slice(0,4);porAno[y]=(porAno[y]||0)+1});
+  var ys=Object.keys(porAno).sort(),mx=Math.max.apply(null,ys.map(function(y){return porAno[y]}).concat([1]));
+  var bars=ys.length?'<div class="row" style="gap:10px;align-items:flex-end;height:90px;margin-top:6px">'+ys.map(function(y){return '<div style="flex:1;text-align:center;min-width:34px"><div class="sub" style="font-size:12px"><b>'+porAno[y]+'</b></div><div style="height:'+Math.max(4,Math.round(porAno[y]/mx*56))+'px;background:var(--acc);border-radius:4px 4px 0 0"></div><div class="sub" style="font-size:11px">'+y+'</div></div>'}).join('')+'</div>':'';
+  var cad='<div class="card stack" style="gap:8px"><h2>Frequência de atendimento</h2><div class="pk" style="grid-template-columns:repeat(3,1fr)"><div><small>Últimos 12 meses</small><b style="font-size:22px">'+y12+'</b><small>atendimentos</small></div><div><small>Intervalo habitual</small><b style="font-size:22px">'+(med!=null?med+' dias':'—')+'</b><small>mediana</small></div><div><small>Sem atendimento</small><b style="font-size:22px">'+(last!=null?last+' dias':'—')+'</b><small>'+(med&&last>med*1.5?'acima do habitual':'')+'</small></div></div>'+bars+'<div class="sub">Atendimento = evolução, procedimento ou registro de enfermagem em dia distinto.</div></div>';
+  var tels=String(c.cel||'').split('/').map(function(x){return x.trim()}).filter(function(x){return x.replace(/\D/g,'').length>=10});
+  var nasc=/^(\d{4})-(\d{2})-(\d{2})/.exec(c.nasc||''),aniv='';
+  if(nasc){var t=new Date(),pr=new Date(t.getFullYear(),+nasc[2]-1,+nasc[3]);if(pr<new Date(t.getFullYear(),t.getMonth(),t.getDate()))pr=new Date(t.getFullYear()+1,+nasc[2]-1,+nasc[3]);var dd=Math.round((pr-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/86400000);aniv=nasc[3]+'/'+nasc[2]+(dd===0?' (hoje)':dd<=30?' (em '+dd+' dias)':'')}
+  var ct='<div class="card stack" style="gap:10px"><h2>Melhores formas de contato</h2>'+(tels.length?tels.map(function(t){var d=t.replace(/\D/g,'');var w='https://wa.me/'+(d.length<=11?'55'+d:d);return '<div class="row wrap" style="gap:8px;justify-content:space-between;align-items:center;border-top:1px solid var(--line2);padding-top:8px"><b>'+esc(hFmtTel(t))+'</b><span class="row wrap" style="gap:6px"><a class="btn soft sm" href="'+w+'" target="_blank" rel="noopener">WhatsApp</a><a class="btn ghost sm" href="tel:+55'+d.slice(-11)+'">Ligar</a><button type="button" class="btn ghost sm" data-act="hcopy" data-v="'+esc(t)+'">Copiar</button></span></div>'}).join(''):'<div class="sub">Nenhum celular válido no cadastro.</div>')+
+    (c.email&&/@/.test(c.email)?'<div class="row wrap" style="gap:8px;justify-content:space-between;align-items:center;border-top:1px solid var(--line2);padding-top:8px"><b style="word-break:break-all">'+esc(String(c.email).replace(/[, ]+$/,''))+'</b><button type="button" class="btn ghost sm" data-act="hcopy" data-v="'+esc(String(c.email).replace(/[, ]+$/,''))+'">Copiar</button></div>':'<div class="sub">E-mail não informado.</div>')+
+    (aniv?'<div class="sub">Aniversário: <b>'+aniv+'</b>. Bom gancho para uma mensagem.</div>':'')+'<div class="sub">Horário preferido e canal preferido não existem no Feegow. Se quiser, o SAM.IA passa a registrar isso.</div></div>';
+  var pro=A.filter(function(e){return e.kind==='procedimento'||e.kind==='enfermagem'||/implante|soroterapia|procedimento/i.test(e.title)}).slice(0,5);
+  var pc='<div class="card stack" style="gap:8px"><h2>Últimos procedimentos</h2>'+(pro.length?pro.map(function(e){var pf=e.f.filter(function(x){return /^procedimento$/i.test(x[0])})[0]||e.f[0];return '<div class="row wrap" style="gap:8px;border-top:1px solid var(--line2);padding-top:8px;align-items:flex-start"><span class="pill">'+fgDate(e.date)+'</span><div style="flex:1;min-width:180px"><b>'+esc(e.title)+'</b><div class="sub">'+esc(pf?String(pf[1]).replace(/\s+/g,' ').slice(0,110):'')+'</div></div></div>'}).join(''):'<div class="sub">Nenhum procedimento registrado.</div>')+'</div>';
+  var pre=A.filter(function(e){return e.kind==='prescricao'}).slice(0,3);
+  var rc='<div class="card stack" style="gap:8px"><h2>Últimas prescrições</h2>'+(pre.length?pre.map(function(e){var tx=e.f.map(function(c2){return c2[1]}).join(' ').replace(/\s+/g,' ').slice(0,150);return '<div class="row wrap" style="gap:8px;border-top:1px solid var(--line2);padding-top:8px;align-items:flex-start"><span class="pill">'+fgDate(e.date)+'</span><div style="flex:1;min-width:180px;line-height:1.45">'+esc(tx)+'…</div></div>'}).join('')+'<div><button type="button" class="btn ghost sm" data-act="hgoprescr">Ver todas</button></div>':'<div class="sub">Nenhuma prescrição registrada.</div>')+'</div>';
+  return '<div class="grid2">'+ct+cad+'</div><div class="grid2">'+pc+rc+'</div>';
+}
+
 function fpac(){
   var h=S.h;
   if(h.load)return '<div class="page"><div class="head"><div class="t"><h1>Carregando paciente…</h1><div class="sub">Buscando no Feegow. Pode levar alguns segundos.</div></div></div></div>';
   if(h.lerr||!h.pat)return '<div class="page"><div class="head"><div class="t"><h1>Paciente</h1></div></div><div class="card stack"><div>'+esc(h.lerr||'Nenhum paciente aberto.')+'</div><div class="row wrap" style="gap:8px"><button type="button" class="btn" data-act="hnew">Buscar outro paciente</button>'+(h.pid?'<button type="button" class="btn ghost" data-act="hrefresh">Tentar de novo</button>':'')+'</div></div></div>';
   var p=h.pat,c=p.cad,idade=hAge(c.nasc);
-  var tabs={resumo:'Resumo',linha:'Linha do tempo',evol:'Evolução',pres:'Prescrições',agenda:'Agenda'};
+  var tabs={resumo:'Resumo',exames:'Exames',evol:'Evolução',linha:'Linha do tempo',pres:'Prescrições',agenda:'Agenda'};
   var cur=tabs[h.tab]?h.tab:'resumo';
   var head='<div class="row wrap" style="gap:16px;align-items:center"><div class="avt">'+esc((c.nome||'P').charAt(0))+'</div><div style="flex:1;min-width:220px"><div style="font-size:24px;font-weight:800;letter-spacing:-.01em">'+esc(c.nome||'Paciente')+'</div><div class="sub">'+(idade!==''?idade+' anos':'')+(c.sexo?' · '+esc(c.sexo):'')+' · Fonte: Feegow, somente leitura</div></div><div class="row wrap" style="gap:8px"><button type="button" class="btn ghost" data-act="hrefresh">Atualizar</button><button type="button" class="btn" data-act="hnew">Buscar outro paciente</button></div></div>';
   var tb='<div class="tabs" role="tablist">'+Object.keys(tabs).map(function(k){return '<button type="button" role="tab" aria-selected="'+(cur===k)+'" class="tab'+(cur===k?' on':'')+'" data-act="htab" data-v="'+k+'">'+tabs[k]+'</button>'}).join('')+'</div>';
-  var body=cur==='resumo'?tabResumoR(p):cur==='linha'?tabTlR(p):cur==='evol'?tabEvolR(p):cur==='pres'?tabPresR(p):tabAgR(p);
+  var body=cur==='resumo'?tabResumoR(p):cur==='linha'?tabTlR(p):cur==='exames'?tabExR(p):cur==='evol'?tabEvolR(p):cur==='pres'?tabPresR(p):tabAgR(p);
   return '<div class="page"><div class="card stack">'+head+tb+body+'</div></div>';
 }
 
@@ -1614,6 +1726,10 @@ document.addEventListener('click',function(e){
   var a=el.getAttribute('data-act'),v=el.getAttribute('data-v'),k=el.getAttribute('data-k');
   if(el.tagName==='INPUT'&&el.type==='checkbox'){/* tratado em change */return}
   switch(a){
+    case 'exadd':exAdd();break;
+    case 'exdel':exDelDate(v);break;
+    case 'exsel':S.h.exsel=(S.h.exsel===v?null:v);render();break;
+    case 'excopy':try{navigator.clipboard.writeText(exCsv()).then(function(){toast('Copiado. Cole na planilha.')},function(){toast('Não consegui copiar')})}catch(x){toast('Não consegui copiar')}break;
     case 'rlogin':rLogin();break;
     case 'hout':hOut('');break;
     case 'hopen':hOpen(v,k);break;
