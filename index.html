@@ -492,13 +492,13 @@ var AG0=[
  {id:7,doc:1,ini:840,fim:900,nome:'Paciente Exemplo G.',tipo:'pres',obs:'Retorno'}
 ];
 var DOCS=['Dra. Exemplo','Dr. Exemplo'];
-var MODS={micro:'Gravação com o microfone',transc:'Transcrição da voz',rascunho:'Rascunho da consulta com evidência',descarte:'Descarte de item sem evidência',aval:'Painel "Para sua avaliação"',pend:'Pendências e oportunidades da consulta',zap:'Resumo ao paciente pelo WhatsApp',agenda:'Agenda com consultas longas',anam:'Anamnese',brief:'Briefing da manhã',tl:'Timeline de saúde',foto:'Fotos do paciente: antes e depois',prog:'Acompanhamento: marcos, registro semanal e relatório',evol:'Evolução do paciente (gráficos)',hist:'Histórico: linha do tempo, consultas e exames',bio:'Importação de bioimpedância',mem:'Memória da relação',conf:'Confirmação preditiva',inat:'Recuperação de inativos',cont:'Conteúdo a partir da prática',intel:'Inteligência de atendimento'};
+var MODS={resumo:'Resumo e pontos de contato do paciente',feegow:'Prontuário Feegow dentro do paciente',micro:'Gravação com o microfone',transc:'Transcrição da voz',rascunho:'Rascunho da consulta com evidência',descarte:'Descarte de item sem evidência',aval:'Painel "Para sua avaliação"',pend:'Pendências e oportunidades da consulta',zap:'Resumo ao paciente pelo WhatsApp',agenda:'Agenda com consultas longas',anam:'Anamnese',brief:'Briefing da manhã',tl:'Timeline de saúde',foto:'Fotos do paciente: antes e depois',prog:'Acompanhamento: marcos, registro semanal e relatório',evol:'Evolução do paciente (gráficos)',hist:'Histórico: linha do tempo, consultas e exames',bio:'Importação de bioimpedância',mem:'Memória da relação',conf:'Confirmação preditiva',inat:'Recuperação de inativos',cont:'Conteúdo a partir da prática',intel:'Inteligência de atendimento'};
 
 /* ---------- estado ---------- */
 var S={fg:{q:'',sel:null,f:'all',open:''},logged:false,login:1,view:'hoje',cons:'pre',consent:false,model:'',recov:null,cost:null,n:0,tick:0,since:0,speed:1,proc:0,paused:false,
   itens:{},sel:null,editing:null,aval:{},signed:null,signing:false,sent:false,msg:null,msgEdited:false,
   pend:{retorno:false,exames:true,check:true},futuro:[],agenda:AG0.slice(),agSel:3,formAg:false,agErr:'',agNovo:null,
-  tx:'',spk:'Médica',err:'',audioUrl:null,pendAI:[],msgAI:'',pac:'a',pacSer:null,pacFilt:'all',pacOpen:null,bio:null,bioSel:null,bioOk:false,fotoOk:false,qf:null,pgm:'',qdel:null,fp:null,fpHint:false,fAng:null,fA:null,fB:null,fdel:null,pacTab:'evol',busca:'',anam:{queixa:'Ganho de peso e cansaço',hda:'Retorno de acompanhamento iniciado em set/2025.',antec:'Hipertensão arterial.',medic:'Losartana.',habitos:'Sedentária. Sono irregular.'},
+  tx:'',spk:'Médica',err:'',audioUrl:null,pendAI:[],msgAI:'',pac:'a',pacSer:null,pacFilt:'all',pacOpen:null,bio:null,bioSel:null,bioOk:false,fotoOk:false,qf:null,pgm:'',qdel:null,fp:null,fpHint:false,fAng:null,fA:null,fB:null,fdel:null,pacTab:'resumo',busca:'',anam:{queixa:'Ganho de peso e cansaço',hda:'Retorno de acompanhamento iniciado em set/2025.',antec:'Hipertensão arterial.',medic:'Losartana.',habitos:'Sedentária. Sono irregular.'},
   conf:{},inat:null,post:null,toast:'',
   votes:lsGet('samia_votes',{}),notes:lsGet('samia_notes',''),tester:lsGet('samia_tester','')};
 var tToast=null;
@@ -524,7 +524,7 @@ var P={
  fg:'<path d="M4 12h4l2-6 4 12 2-6h4"/>'
 };
 function ic(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+'</svg>'}
-var NAV=[['hoje','Hoje','hoje'],['agenda','Agenda','agenda'],['pacientes','Pacientes','pac'],['feegow','Feegow','fg'],['consulta','Consulta','cons'],['revisao','Prontuários','pront'],['inovacoes','Inovações','inov'],['feedback','Feedback','fb']];
+var NAV=[['hoje','Hoje','hoje'],['agenda','Agenda','agenda'],['pacientes','Pacientes','pac'],['consulta','Consulta','cons'],['revisao','Prontuários','pront'],['inovacoes','Inovações','inov'],['feedback','Feedback','fb']];
 var NAVMAP={assinatura:'revisao'};
 var CT='<span class="concept" title="Ainda não existe no sistema real. Queremos a sua opinião.">CONCEITO</span>';
 function vt(k){
@@ -730,14 +730,47 @@ function tabEx(p,pr){
   var rows=labs.map(function(s){return '<tr><td><b>'+esc(s.n)+'</b> <span class="sub">'+s.u+'</span></td>'+ms.map(function(m){var q=s.pts.filter(function(x){return x[0]===m})[0];if(!q)return '<td class="sub">—</td>';var out=sFlag(s,q[1]);return '<td class="num">'+(out?'<span class="pill bad">'+nf(q[1],s.d)+'</span>':nf(q[1],s.d))+'</td>'}).join('')+'<td class="sub">'+(refTxt(s)||'—')+'</td></tr>'}).join('');
   return '<div class="stack"><div class="card flat" style="overflow-x:auto"><table class="table">'+head+rows+'</table></div><div class="sub">Em vermelho: fora da faixa de referência usada como exemplo. A leitura clínica é da médica. Dados fictícios.</div>'+vt('hist')+'</div>';
 }
+function kpiHtml(pr){
+  var kp='',pesoS=pr.ser.filter(function(x){return x.k==='peso'})[0],pasS=pr.ser.filter(function(x){return x.k==='pas'})[0];
+  if(pesoS){var pl=lastPt(pesoS);kp+='<div><small>Peso ('+ptLab(pr,pl)+')</small><b>'+nf(pl[1],1)+' kg</b><small>'+delta(pesoS)+' desde '+ptLab(pr,pesoS.pts[0])+'</small></div><div><small>IMC</small><b>'+nf(pl[1]/(pr.alt*pr.alt),1)+'</b><small>altura '+nf(pr.alt,2)+' m</small></div>'}
+  if(pasS){var pp=lastPt(pasS);kp+='<div><small>Pressão ('+ptLab(pr,pp)+')</small><b>'+pp[2]+'</b><small>mmHg</small></div>'}
+  var gl=pr.ser.filter(function(x){return x.k==='a1c'})[0];if(gl){var al=lastPt(gl);kp+='<div><small>HbA1c ('+ptLab(pr,al)+')</small><b>'+nf(al[1],1)+'%</b><small>'+(gl.pts.length>1?delta(gl):'')+'</small></div>'}
+  var gp=pr.ser.filter(function(x){return x.k==='b_gp'})[0];if(gp){var gq=lastPt(gp);kp+='<div><small>Gordura corporal ('+ptLab(pr,gq)+')</small><b>'+nf(gq[1],1)+'%</b><small>'+(gp.pts.length>1?delta(gp):'bioimpedância')+'</small></div>'}
+  kp+='<div><small>Consultas</small><b>'+pr.cons.length+'</b><small>desde '+pr.desde+'</small></div>';
+  return kp;
+}
+function tabResumo(p,pr){
+  var done=pr.cons.filter(function(c){return !c.hoje}),ult=done[0],m=marcos(pr),pesoS=pr.ser.filter(function(x){return x.k==='peso'})[0];
+  var fora=pr.ser.filter(function(x){return sFlag(x,lastPt(x)[1])});
+  var fid=FGMAP[p.id],fa=fid?fgItems(fid):[];
+  var fr=[p.n+', '+p.i+', em acompanhamento desde '+pr.desde+' ('+p.t.toLowerCase()+').'];
+  if(pesoS&&pesoS.pts.length>1)fr.push('Peso de '+nf(pesoS.pts[0][1],1)+' para '+nf(lastPt(pesoS)[1],1)+' kg ('+delta(pesoS)+').');
+  if(m&&m.meta!=null)fr.push('Meta de '+nf(m.meta,1)+' kg: '+(m.last[1]<=m.meta?'atingida.':'faltam '+nf(m.last[1]-m.meta,1)+' kg.'));
+  fr.push(pr.cons.length+' consultas registradas'+(ult?', a última em '+ult.d+'.':'.'));
+  fr.push(fora.length?fora.length+' medida(s) fora da referência na última leitura.':'Nenhuma medida fora da referência na última leitura.');
+  var pesoBig=pesoS?'<div class="card stack" style="gap:12px"><div class="row wrap"><h2>Evolução do peso</h2><span class="sub sp">'+esc(pesoS.u)+'</span></div>'+bigChart(pesoS,pr)+'<div class="row wrap"><button type="button" class="btn ghost" data-act="ptab" data-v="evol">Ver todas as medidas</button></div></div>':'';
+  var qs=pgget(pr.fid).qs.slice().sort(function(a,b){return a.d<b.d?1:-1}),q0=qs[0];
+  var cont=[['Próximo atendimento',pr.prox],['Último atendimento',ult?ult.d+' · '+ult.tipo:'—'],['Canal preferido',pr.mem?'WhatsApp, à noite (registrado pela clínica)':'Não registrado'],['Registro semanal',q0?pgd(q0.d).slice(0,5)+' · '+(PADH[q0.adh]||''):'Nenhum registro ainda']];
+  if(fid&&fa.length)cont.push(['Prontuário Feegow','Última atividade em '+fgDate(fa[0].date)+' · '+fa.length+' registros']);
+  var contCard='<div class="card stack" style="gap:10px"><div class="row wrap"><h2>Pontos de contato</h2></div>'+cont.map(function(c){return '<div class="row" style="justify-content:space-between;gap:12px;border-top:1px solid var(--line2);padding-top:8px"><span class="sub">'+c[0]+'</span><b style="text-align:right">'+esc(c[1])+'</b></div>'}).join('')+'<div class="row wrap" style="gap:8px"><button type="button" class="btn soft" data-act="go" data-v="agenda">Abrir agenda</button><button type="button" class="btn ghost" data-act="ptab" data-v="prog">Acompanhamento</button></div></div>';
+  var al=pgAlert(pr),lac=lacunas(pr);
+  var atCard='<div class="card stack" style="gap:10px"><h2>Pontos de atenção</h2>'+(fora.length?'<div class="row wrap" style="gap:6px">'+fora.map(function(x){return '<span class="pill bad">'+esc(x.n)+' '+esc(ptTxt(x,lastPt(x)))+' '+esc(x.u)+'</span>'}).join('')+'</div>':'<div class="sub">Nada fora da referência.</div>')+(al.length?'<div class="row wrap" style="gap:6px">'+al.map(function(x){return '<span class="pill warn">'+esc(x)+'</span>'}).join('')+'</div>':'')+(lac?'<div class="sub" style="margin-top:4px">Sem medida recente</div><div class="gps">'+lac+'</div>':'')+'<div class="sub">Fatos do prontuário. A leitura clínica é da médica.</div></div>';
+  var mkCard=m?'<div class="card stack" style="gap:10px"><div class="row wrap"><h2>Marcos de evolução</h2></div><div class="row wrap" style="gap:6px">'+m.list.map(function(x){return '<span class="pill'+(x.ok?' ok':'')+'">'+(x.ok?'✓ ':'')+esc(x.t)+(x.ok&&x.dt?' · '+esc(x.dt):'')+'</span>'}).join('')+m.cor.map(function(x){return '<span class="pill ok">'+esc(x.t)+'</span>'}).join('')+'</div></div>':'';
+  return '<div class="stack"><div class="card tint stack" style="gap:8px"><div class="row wrap"><h2>Resumo</h2>'+CT+'</div><div style="line-height:1.55">'+esc(fr.join(' '))+'</div><div class="sub">Gerado a partir dos registros. Na versão real, a IA escreve este texto e a médica confere.</div></div><div class="pk">'+kpiHtml(pr)+'</div>'+pesoBig+'<div class="grid2">'+contCard+atCard+'</div>'+mkCard+vt('resumo')+'</div>';
+}
+function tabFeegow(p,pr){
+  var fid=FGMAP[p.id];if(!fid)return '<div class="sub">Este paciente não está no Feegow.</div>';
+  var P=fgPanel(fid);
+  return '<div class="stack"><div class="card flat" style="padding:12px 16px"><b>Prontuário oficial no Feegow, somente leitura.</b> O SAM.IA organiza o que já foi registrado lá. Dados fictícios nesta página de teste. '+CT+'</div><div class="row wrap" style="gap:6px">'+P.chips+'</div><div class="stack">'+P.tl+'</div>'+P.tab+vt('feegow')+'</div>';
+}
 function pacRico(p,pr){
-  var tab={evol:'Evolução',tl:'Linha do tempo',cons:'Consultas',ex:'Exames'};tab.bio='Bioimpedância';tab.foto='Fotos';tab.prog='Acompanhamento';if(pr.mem)tab.mem='Memória da relação';if(pr.anam)tab.anam='Anamnese';
-  var cur=tab[S.pacTab]?S.pacTab:'evol';
+  var tab={resumo:'Resumo',evol:'Evolução',tl:'Linha do tempo',cons:'Consultas',ex:'Exames'};if(FGMAP[p.id])tab.feegow='Feegow';tab.bio='Bioimpedância';tab.foto='Fotos';tab.prog='Acompanhamento';if(pr.mem)tab.mem='Memória da relação';if(pr.anam)tab.anam='Anamnese';
+  var cur=tab[S.pacTab]?S.pacTab:'resumo';
   var head='<div class="row wrap" style="gap:16px;align-items:flex-start">'+favt(p,pr)+'<div style="flex:1;min-width:220px"><div style="font-size:22px;font-weight:800;letter-spacing:-.01em">'+p.n+'</div><div class="sub">'+pr.sexo+' · '+p.i+' · acompanhada por '+esc(pr.medica)+' desde '+pr.desde+'</div><div class="tags">'+pr.tags.map(function(t){return '<span class="pill ok">'+esc(t)+'</span>'}).join('')+'</div></div></div>'+
    '<div class="strip"><div><b>Medicações em uso</b>'+pr.medic.map(function(m){return esc(m[0])+' '+esc(m[1])+'<br><span class="sub">'+esc(m[2])+'</span>'}).join('<br>')+'</div><div><b>Alergias</b>'+esc(pr.alerg)+'</div><div><b>Próximo atendimento</b>'+esc(pr.prox)+'</div></div>';
   var tabs='<div class="tabs" role="tablist">'+Object.keys(tab).map(function(k){return '<button type="button" role="tab" aria-selected="'+(cur===k)+'" class="tab'+(cur===k?' on':'')+'" data-act="ptab" data-v="'+k+'">'+tab[k]+'</button>'}).join('')+'</div>';
   var body='';
-  if(cur==='evol')body=tabEvol(p,pr);else if(cur==='tl')body=tabTl(p,pr);else if(cur==='cons')body=tabCons(p,pr);else if(cur==='ex')body=tabEx(p,pr);else if(cur==='bio')body=tabBio(p,pr);else if(cur==='foto')body=tabFoto(p,pr);else if(cur==='prog')body=tabProg(p,pr);
+  if(cur==='resumo')body=tabResumo(p,pr);else if(cur==='feegow')body=tabFeegow(p,pr);else if(cur==='evol')body=tabEvol(p,pr);else if(cur==='tl')body=tabTl(p,pr);else if(cur==='cons')body=tabCons(p,pr);else if(cur==='ex')body=tabEx(p,pr);else if(cur==='bio')body=tabBio(p,pr);else if(cur==='foto')body=tabFoto(p,pr);else if(cur==='prog')body=tabProg(p,pr);
   else if(cur==='mem')body='<div class="stack"><div class="row wrap"><h2>O que a clínica lembra sobre ela</h2>'+CT+'</div><ul class="mem"><li>Prefere contato por WhatsApp, à noite.</li><li>A filha, Ana, costuma acompanhar nas consultas.</li><li>Receio de medicamentos injetáveis, dito em abr/2026.</li><li>Meta dela: voltar a usar o vestido do casamento da filha, em março.</li></ul><div class="sub">Cada linha vem de algo que a médica registrou ou que a paciente disse e a médica confirmou. A paciente pode pedir para apagar.</div>'+vt('mem')+'</div>';
   else body='<div class="stack"><h2>Anamnese</h2><div class="grid2"><label class="lbl" for="an1">Queixa<textarea class="in" id="an1" rows="2" data-bind="anam.queixa">'+esc(S.anam.queixa)+'</textarea></label><label class="lbl" for="an2">História da doença atual<textarea class="in" id="an2" rows="2" data-bind="anam.hda">'+esc(S.anam.hda)+'</textarea></label><label class="lbl" for="an3">Antecedentes<textarea class="in" id="an3" rows="2" data-bind="anam.antec">'+esc(S.anam.antec)+'</textarea></label><label class="lbl" for="an4">Hábitos<textarea class="in" id="an4" rows="2" data-bind="anam.habitos">'+esc(S.anam.habitos)+'</textarea></label><label class="lbl" for="an5">Medicações<textarea class="in" id="an5" rows="2" data-bind="anam.medic">'+esc(S.anam.medic||'')+'</textarea></label></div><div class="sub">Preenchida pela IA a partir da última consulta gravada. Na versão real, o paciente preenche pelo celular antes e você só confere. O modelo dos campos será o das médicas do Instituto Edras.</div>'+vt('anam')+'</div>';
   return head+tabs+body;
@@ -749,7 +782,7 @@ function pacientes(){
   if(pr)det=pacRico(p,pr);
   else det='<div class="row wrap" style="gap:16px"><div class="avt">'+p.n.split(' ')[2].charAt(0)+'</div><div><div style="font-size:22px;font-weight:800">'+p.n+'</div><div class="sub">'+p.i+' · último atendimento: '+p.u+'</div></div></div><div class="sub">Nesta demonstração, o histórico completo está nas pacientes A. (emagrecimento e metabolismo) e C. (diabetes tipo 2).</div>';
   return '<div class="page"><div class="head"><div class="t"><h1>Pacientes</h1></div><label class="lbl" for="busca" style="min-width:240px"><span class="sub">Buscar</span><input class="in" id="busca" type="search" placeholder="Nome ou motivo" value="'+esc(S.busca)+'" data-bind="busca"></label></div>'+
-  '<div class="cols pacs"><div class="card flat lst">'+lista.map(function(x){return '<button type="button" class="it" data-act="pac" data-v="'+x.id+'" style="width:100%;border:0;border-top:1px solid var(--line2);background:'+(x.id===p.id?'var(--soft)':'none')+';text-align:left"><div class="nm">'+x.n+'<small>'+x.i+' · '+x.t+'</small></div>'+(PR[x.id]?'<span class="pill ok">histórico</span>':'')+'</button>'}).join('')+(lista.length?'':'<div class="it sub">Nenhum paciente encontrado.</div>')+'</div><div class="card stack">'+det+'</div></div></div>';
+  '<div class="cols pacs"><div class="card flat lst">'+lista.map(function(x){return '<button type="button" class="it" data-act="pac" data-v="'+x.id+'" style="width:100%;border:0;border-top:1px solid var(--line2);background:'+(x.id===p.id?'var(--soft)':'none')+';text-align:left"><div class="nm">'+x.n+'<small>'+x.i+' · '+x.t+'</small></div>'+(PR[x.id]?'<span class="pill ok">histórico</span>':'')+(FGMAP[x.id]?'<span class="pill">Feegow</span>':'')+'</button>'}).join('')+(lista.length?'':'<div class="it sub">Nenhum paciente encontrado.</div>')+'</div><div class="card stack">'+det+'</div></div></div>';
 }
 
 /* ---------- bioimpedância: importação (PDF, imagem ou foto) ---------- */
@@ -1190,6 +1223,13 @@ var FG_DEMO=[
   {id:12,type:'Prescricao',title:'Prescrição',date_time:'2026-11-16 16:30:00',form_id:null,content:'<p>Fórmula manipulada, 60 cápsulas.</p>'}
  ]}
 ];
+FG_DEMO.push({id:9003,nome:'Paciente Exemplo C.',nasc:'1968-05-21',tl:[
+  {id:21,type:'2',title:'EVOLUÇÃO DRA SÂMIA',date_time:'2026-10-20 08:30:00',form_id:10,content:[{metadata:{label:'OBSERVAÇÃO',type:1},data:'Boa adesão. Glicemias de jejum melhores.'},{metadata:{label:'EVOLUÇÃO',type:8},data:'Mantida a conduta atual. Solicitados exames de controle para 3 meses.'},{metadata:{label:'Data',type:2},data:'20/10/2026'}]},
+  {id:22,type:'2',title:'Enfermagem',date_time:'2026-10-20 08:10:00',form_id:5,content:[{metadata:{label:'Sinais vitais',type:1},data:'PA 128/82, FC 70, glicemia capilar 112 mg/dL'}]},
+  {id:23,type:'Prescricao',title:'Prescrição',date_time:'2026-10-20 08:50:00',form_id:null,content:'<p>Metformina 850 mg, 2x ao dia.</p>'},
+  {id:24,type:'2',title:'EVOLUÇÃO DRA SÂMIA',date_time:'2026-07-14 09:00:00',form_id:10,content:[{metadata:{label:'OBSERVAÇÃO',type:1},data:'Ajuste de dose por glicemia pós-prandial elevada.'},{metadata:{label:'EVOLUÇÃO',type:8},data:'Reforçadas orientações alimentares. Retorno em 3 meses.'},{metadata:{label:'Data',type:2},data:'14/07/2026'}]}
+ ]});
+var FGMAP={a:9001,c:9003};
 var FG_KIND=[['all','Tudo'],['evolucao','Evoluções'],['procedimento','Procedimentos'],['enfermagem','Enfermagem'],['prescricao','Prescrições'],['importado','Importados']];
 function fgStrip(h){return String(h==null?'':h).replace(/<br\s*\/?>/gi,'\n').replace(/<\/p>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/\n{2,}/g,'\n').trim()}
 function fgKind(t){t=String(t||'').toLowerCase();if(t.indexOf('evolu')===0)return 'evolucao';if(t.indexOf('procedimento')===0)return 'procedimento';if(t.indexOf('enfermagem')===0)return 'enfermagem';if(t.indexOf('prescri')===0)return 'prescricao';if(t.indexOf('importado')===0)return 'importado';return 'outro'}
@@ -1211,11 +1251,26 @@ function fgLotes(items){
   })});
   return o;
 }
-function fgItems(){
-  var p=FG_DEMO.filter(function(q){return q.id===S.fg.sel})[0];
+function fgItems(fid){
+  var p=FG_DEMO.filter(function(q){return q.id===fid})[0];
   return p?p.tl.map(fgParse).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}):[];
 }
 function fgAge(n){var y=+String(n).slice(0,4);return y?(2026-y)+' anos':''}
+function fgPanel(fid){
+  var g=S.fg,all=fgItems(fid);
+  var cnt={};all.forEach(function(e){cnt[e.kind]=(cnt[e.kind]||0)+1});
+  var vis=g.f==='all'?all:all.filter(function(e){return e.kind===g.f});
+  var chips=FG_KIND.map(function(k){var n=k[0]==='all'?all.length:(cnt[k[0]]||0);return '<button type="button" class="chip'+(g.f===k[0]?' on':'')+'" data-act="fgfilt" data-v="'+k[0]+'">'+k[1]+' · '+n+'</button>'}).join('');
+  var tl=vis.map(function(e){
+    var open=g.open===String(e.id);
+    var corpo=e.f.map(function(c){return '<div style="margin-top:8px"><div class="sub" style="font-weight:700">'+esc(c[0])+'</div><div style="white-space:pre-wrap;line-height:1.5">'+esc(c[1])+'</div></div>'}).join('');
+    var prev=e.f.length?esc(e.f[0][1].slice(0,90))+(e.f[0][1].length>90?'…':''):'';
+    return '<article class="card flat" style="padding:14px 18px"><button type="button" data-act="fgopen" data-v="'+e.id+'" style="all:unset;cursor:pointer;display:block;width:100%" aria-expanded="'+open+'"><div class="row wrap" style="justify-content:space-between;gap:8px"><b>'+esc(e.title)+'</b><span class="pill">'+fgDate(e.date)+'</span></div>'+(open?'':'<div class="sub" style="margin-top:4px">'+prev+'</div>')+'</button>'+(open?corpo:'')+'</article>';
+  }).join('')||'<div class="sub">Sem registros neste filtro.</div>';
+  var lotes=fgLotes(all);
+  var tab=lotes.length?'<article class="card"><div class="row wrap"><h2>Rastreio de lotes</h2>'+CT+'</div><div class="sub" style="margin:6px 0 10px">Lotes e validades encontrados nas evoluções. Útil para recall e auditoria.</div><div class="scroll"><table class="table"><thead><tr><th>Lote</th><th>Validade</th><th>Data</th></tr></thead><tbody>'+lotes.map(function(l){return '<tr><td><b>'+esc(l.l)+'</b></td><td>'+esc(l.v)+'</td><td>'+fgDate(l.d)+'</td></tr>'}).join('')+'</tbody></table></div></article>':'';
+  return {chips:chips,tl:tl,tab:tab,all:all};
+}
 function feegow(){
   var g=S.fg,q=g.q.trim().toLowerCase();
   var res=FG_DEMO.filter(function(p){return !q||p.nome.toLowerCase().indexOf(q)>-1});
@@ -1228,19 +1283,8 @@ function feegow(){
   var col2='';
   if(!p){col2='<article class="card"><h2>Selecione um paciente</h2><div class="sub" style="margin-top:6px">Você verá as evoluções, os procedimentos e o rastreio de lotes, já organizados por data.</div></article>'}
   else{
-    var all=fgItems();
-    var cnt={};all.forEach(function(e){cnt[e.kind]=(cnt[e.kind]||0)+1});
-    var vis=g.f==='all'?all:all.filter(function(e){return e.kind===g.f});
-    var chips=FG_KIND.map(function(k){var n=k[0]==='all'?all.length:(cnt[k[0]]||0);return '<button type="button" class="chip'+(g.f===k[0]?' on':'')+'" data-act="fgfilt" data-v="'+k[0]+'">'+k[1]+' · '+n+'</button>'}).join('');
-    var tl=vis.map(function(e){
-      var open=g.open===String(e.id);
-      var corpo=e.f.map(function(c){return '<div style="margin-top:8px"><div class="sub" style="font-weight:700">'+esc(c[0])+'</div><div style="white-space:pre-wrap;line-height:1.5">'+esc(c[1])+'</div></div>'}).join('');
-      var prev=e.f.length?esc(e.f[0][1].slice(0,90))+(e.f[0][1].length>90?'…':''):'';
-      return '<article class="card flat" style="padding:14px 18px"><button type="button" data-act="fgopen" data-v="'+e.id+'" style="all:unset;cursor:pointer;display:block;width:100%" aria-expanded="'+open+'"><div class="row wrap" style="justify-content:space-between;gap:8px"><b>'+esc(e.title)+'</b><span class="pill">'+fgDate(e.date)+'</span></div>'+(open?'':'<div class="sub" style="margin-top:4px">'+prev+'</div>')+'</button>'+(open?corpo:'')+'</article>';
-    }).join('')||'<div class="sub">Sem registros neste filtro.</div>';
-    var lotes=fgLotes(all);
-    var tab=lotes.length?'<article class="card"><div class="row wrap"><h2>Rastreio de lotes</h2>'+CT+'</div><div class="sub" style="margin:6px 0 10px">Lotes e validades encontrados nas evoluções. Útil para recall e auditoria.</div><div class="scroll"><table class="table"><thead><tr><th>Lote</th><th>Validade</th><th>Data</th></tr></thead><tbody>'+lotes.map(function(l){return '<tr><td><b>'+esc(l.l)+'</b></td><td>'+esc(l.v)+'</td><td>'+fgDate(l.d)+'</td></tr>'}).join('')+'</tbody></table></div></article>':'';
-    col2='<article class="card"><div class="row wrap" style="gap:16px"><div class="avt">'+esc(p.nome.slice(9,10)||'P')+'</div><div style="flex:1;min-width:180px"><div style="font-size:21px;font-weight:800">'+esc(p.nome)+'</div><div class="sub">'+fgAge(p.nasc)+' · última atividade em '+fgDate(all.length?all[0].date:'')+'</div></div></div><div class="row wrap" style="gap:6px;margin-top:14px">'+chips+'</div></article><div class="stack" style="margin-top:12px">'+tl+'</div>'+(tab?'<div style="margin-top:12px">'+tab+'</div>':'');
+    var P=fgPanel(p.id),all=P.all;
+    col2='<article class="card"><div class="row wrap" style="gap:16px"><div class="avt">'+esc(p.nome.slice(9,10)||'P')+'</div><div style="flex:1;min-width:180px"><div style="font-size:21px;font-weight:800">'+esc(p.nome)+'</div><div class="sub">'+fgAge(p.nasc)+' · última atividade em '+fgDate(all.length?all[0].date:'')+'</div></div></div><div class="row wrap" style="gap:6px;margin-top:14px">'+P.chips+'</div></article><div class="stack" style="margin-top:12px">'+P.tl+'</div>'+(P.tab?'<div style="margin-top:12px">'+P.tab+'</div>':'');
   }
   return '<div class="page">'+head+aviso+'<div class="cols"><div class="stack">'+col1+'</div><div class="stack">'+col2+'</div></div></div>';
 }
