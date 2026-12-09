@@ -495,7 +495,7 @@ var DOCS=['Dra. Exemplo','Dr. Exemplo'];
 var MODS={micro:'Gravação com o microfone',transc:'Transcrição da voz',rascunho:'Rascunho da consulta com evidência',descarte:'Descarte de item sem evidência',aval:'Painel "Para sua avaliação"',pend:'Pendências e oportunidades da consulta',zap:'Resumo ao paciente pelo WhatsApp',agenda:'Agenda com consultas longas',anam:'Anamnese',brief:'Briefing da manhã',tl:'Timeline de saúde',foto:'Fotos do paciente: antes e depois',prog:'Acompanhamento: marcos, registro semanal e relatório',evol:'Evolução do paciente (gráficos)',hist:'Histórico: linha do tempo, consultas e exames',bio:'Importação de bioimpedância',mem:'Memória da relação',conf:'Confirmação preditiva',inat:'Recuperação de inativos',cont:'Conteúdo a partir da prática',intel:'Inteligência de atendimento'};
 
 /* ---------- estado ---------- */
-var S={logged:false,login:1,view:'hoje',cons:'pre',consent:false,model:'',recov:null,cost:null,n:0,tick:0,since:0,speed:1,proc:0,paused:false,
+var S={fg:{q:'',sel:null,f:'all',open:''},logged:false,login:1,view:'hoje',cons:'pre',consent:false,model:'',recov:null,cost:null,n:0,tick:0,since:0,speed:1,proc:0,paused:false,
   itens:{},sel:null,editing:null,aval:{},signed:null,signing:false,sent:false,msg:null,msgEdited:false,
   pend:{retorno:false,exames:true,check:true},futuro:[],agenda:AG0.slice(),agSel:3,formAg:false,agErr:'',agNovo:null,
   tx:'',spk:'Médica',err:'',audioUrl:null,pendAI:[],msgAI:'',pac:'a',pacSer:null,pacFilt:'all',pacOpen:null,bio:null,bioSel:null,bioOk:false,fotoOk:false,qf:null,pgm:'',qdel:null,fp:null,fpHint:false,fAng:null,fA:null,fB:null,fdel:null,pacTab:'evol',busca:'',anam:{queixa:'Ganho de peso e cansaço',hda:'Retorno de acompanhamento iniciado em set/2025.',antec:'Hipertensão arterial.',medic:'Losartana.',habitos:'Sedentária. Sono irregular.'},
@@ -520,10 +520,11 @@ var P={
  cons:'<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
  pront:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',
  inov:'<path d="M12 3l2.5 6 6.5.5-5 4.3 1.6 6.4L12 16.7 6.4 20.2 8 13.8 3 9.5 9.5 9z"/>',
- fb:'<path d="M4 5h16v11H9l-5 4z"/>'
+ fb:'<path d="M4 5h16v11H9l-5 4z"/>',
+ fg:'<path d="M4 12h4l2-6 4 12 2-6h4"/>'
 };
 function ic(n,s){return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+'</svg>'}
-var NAV=[['hoje','Hoje','hoje'],['agenda','Agenda','agenda'],['pacientes','Pacientes','pac'],['consulta','Consulta','cons'],['revisao','Prontuários','pront'],['inovacoes','Inovações','inov'],['feedback','Feedback','fb']];
+var NAV=[['hoje','Hoje','hoje'],['agenda','Agenda','agenda'],['pacientes','Pacientes','pac'],['feegow','Feegow','fg'],['consulta','Consulta','cons'],['revisao','Prontuários','pront'],['inovacoes','Inovações','inov'],['feedback','Feedback','fb']];
 var NAVMAP={assinatura:'revisao'};
 var CT='<span class="concept" title="Ainda não existe no sistema real. Queremos a sua opinião.">CONCEITO</span>';
 function vt(k){
@@ -1174,7 +1175,77 @@ function feedback(){
   var n=Object.keys(S.votes).length,tot=Object.keys(MODS).length;
   return '<div class="page"><div class="head"><div class="t"><div class="eyebrow">Teste com as médicas</div><h1>Feedback</h1><div class="sub">'+n+' de '+tot+' itens avaliados. Suas opiniões ficam só neste navegador. Copie o relatório e envie ao Guilherme.</div></div></div><div class="cols"><div class="card flat"><div class="scroll"><table class="table"><thead><tr><th>Item</th><th>Opinião</th></tr></thead><tbody>'+Object.keys(MODS).map(function(k){return '<tr><td>'+MODS[k]+'</td><td><div class="row" style="gap:6px;flex-wrap:wrap">'+[['sim','Útil'],['talvez','Talvez'],['nao','Não serve']].map(function(a){return '<button type="button" class="chip'+(S.votes[k]===a[0]?' on':'')+'" data-act="vote" data-k="'+k+'" data-v="'+a[0]+'">'+a[1]+'</button>'}).join('')+'</div></td></tr>'}).join('')+'</tbody></table></div></div><div class="card stack"><label class="lbl" for="tester">Seu nome<input class="in" id="tester" value="'+esc(S.tester)+'" data-bind="tester" placeholder="Ex.: Dra. Maria"></label><label class="lbl" for="notes">O que faltou, sobrou ou incomodou?<textarea class="in" id="notes" rows="7" data-bind="notes">'+esc(S.notes)+'</textarea></label><label class="lbl" for="rep">Relatório<textarea class="in" id="rep" rows="8" readonly>'+esc(report())+'</textarea></label><button type="button" class="btn" data-act="copy">Copiar relatório</button></div></div></div>';
 }
-var VIEWS={hoje:hoje,agenda:agenda,pacientes:pacientes,consulta:consulta,revisao:revisao,assinatura:assinatura,inovacoes:inovacoes,feedback:feedback};
+/* ---------- Feegow: paciente e linha do tempo (modo demonstração) ---------- */
+var FG_DEMO=[
+ {id:9001,nome:'Paciente Exemplo A.',nasc:'1984-03-12',tl:[
+  {id:1,type:'2',title:'EVOLUÇÃO DRA SÂMIA',date_time:'2026-10-29 10:17:47',form_id:10,content:[{metadata:{label:'OBSERVAÇÃO',type:1},data:'Retorno em 30 dias. Boa adesão ao plano.'},{metadata:{label:'EVOLUÇÃO',type:8},data:'3 ml de Produto X, lote LX2041, val 24/06/2027<br>Sustentação terço médio (região malar e arco zigomático).'},{metadata:{label:'Data',type:2},data:'29/10/2026'}]},
+  {id:2,type:'2',title:'PROCEDIMENTO BIOPLASTIA',date_time:'2026-09-17 15:02:10',form_id:12,content:[{metadata:{label:'Região',type:1},data:'Glúteo'},{metadata:{label:'Produto',type:1},data:'Bioestimulador Y, lote BY7788, val 03/2028'},{metadata:{label:'Intercorrências',type:1},data:'Nenhuma'}]},
+  {id:3,type:'2',title:'Enfermagem',date_time:'2026-09-17 14:20:00',form_id:5,content:[{metadata:{label:'Sinais vitais',type:1},data:'PA 120/80, FC 72, peso 68,4 kg'}]},
+  {id:4,type:'2',title:'EVOLUÇÃO DRA SÂMIA',date_time:'2026-08-12 09:40:11',form_id:10,content:[{metadata:{label:'OBSERVAÇÃO',type:1},data:'Primeira aplicação do protocolo.'},{metadata:{label:'EVOLUÇÃO',type:8},data:'2 ml de Produto X, lote LX1987, val 02/2027<br>Região periorbital e sulco nasogeniano.'},{metadata:{label:'Data',type:2},data:'12/08/2026'}]},
+  {id:5,type:'Prescricao',title:'Prescrição',date_time:'2026-08-12 09:55:00',form_id:null,content:'<p>Protetor solar FPS 50, uso diário.</p><p>Vitamina C 10% sérum, à noite.</p>'},
+  {id:6,type:'1',title:'Importado',date_time:'2024-02-23 11:00:00',form_id:4,content:[{metadata:{label:'Novo Memo',type:8},data:'Soro com complexo B, lote 4417, validade 12/24. Em 250 ml de SF 0,9%.'}]}
+ ]},
+ {id:9002,nome:'Paciente Exemplo B.',nasc:'1991-11-02',tl:[
+  {id:11,type:'2',title:'EVOLUÇÃO DRA SÂMIA',date_time:'2026-11-16 16:16:07',form_id:10,content:[{metadata:{label:'OBSERVAÇÃO',type:1},data:'Queixa de retenção hídrica.'},{metadata:{label:'EVOLUÇÃO',type:8},data:'Aplicação de enzimas, lote EN3321, val 08/2027.'},{metadata:{label:'Data',type:2},data:'16/11/2026'}]},
+  {id:12,type:'Prescricao',title:'Prescrição',date_time:'2026-11-16 16:30:00',form_id:null,content:'<p>Fórmula manipulada, 60 cápsulas.</p>'}
+ ]}
+];
+var FG_KIND=[['all','Tudo'],['evolucao','Evoluções'],['procedimento','Procedimentos'],['enfermagem','Enfermagem'],['prescricao','Prescrições'],['importado','Importados']];
+function fgStrip(h){return String(h==null?'':h).replace(/<br\s*\/?>/gi,'\n').replace(/<\/p>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/\n{2,}/g,'\n').trim()}
+function fgKind(t){t=String(t||'').toLowerCase();if(t.indexOf('evolu')===0)return 'evolucao';if(t.indexOf('procedimento')===0)return 'procedimento';if(t.indexOf('enfermagem')===0)return 'enfermagem';if(t.indexOf('prescri')===0)return 'prescricao';if(t.indexOf('importado')===0)return 'importado';return 'outro'}
+function fgParse(x){
+  var f=[];
+  if(Array.isArray(x.content)){x.content.forEach(function(c){var m=c.metadata||{};var d=fgStrip(c.data);if(d)f.push([m.label||'Campo',d])})}
+  else{var d=fgStrip(x.content);if(d)f.push(['Texto',d])}
+  return {id:x.id,kind:fgKind(x.title),title:x.title,date:String(x.date_time||'').slice(0,10),f:f};
+}
+function fgDate(d){var p=String(d).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:d}
+function fgLotes(items){
+  var o=[];
+  items.forEach(function(e){e.f.forEach(function(c){
+    var re=/lote[:\s]*([A-Za-z0-9\-]+)/gi,m;
+    while((m=re.exec(c[1]))){
+      var val=/val(?:idade)?[.:\s]*([0-9\/]+)/i.exec(c[1].slice(m.index));
+      o.push({d:e.date,t:e.title,l:m[1],v:val?val[1]:'—'});
+    }
+  })});
+  return o;
+}
+function fgItems(){
+  var p=FG_DEMO.filter(function(q){return q.id===S.fg.sel})[0];
+  return p?p.tl.map(fgParse).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}):[];
+}
+function fgAge(n){var y=+String(n).slice(0,4);return y?(2026-y)+' anos':''}
+function feegow(){
+  var g=S.fg,q=g.q.trim().toLowerCase();
+  var res=FG_DEMO.filter(function(p){return !q||p.nome.toLowerCase().indexOf(q)>-1});
+  var p=FG_DEMO.filter(function(x){return x.id===g.sel})[0];
+  var head='<div class="head"><div class="t"><div class="eyebrow">Integração com o prontuário</div><h1>Feegow</h1><div class="sub">O Feegow continua sendo o prontuário oficial. O SAM.IA lê a linha do tempo e organiza o que já foi registrado.</div></div></div>';
+  var aviso='<div class="card flat" style="padding:14px 18px;margin-bottom:16px"><b>Modo demonstração.</b> Os pacientes abaixo são fictícios, no mesmo formato que o Feegow entrega. A conexão com pacientes reais só roda no ambiente privado da clínica, nunca nesta página de teste. '+CT+'</div>';
+  var busca='<label class="lbl" for="fgq">Buscar paciente<input class="in" id="fgq" data-bind="fgq" value="'+esc(g.q)+'" placeholder="Digite parte do nome" autocomplete="off"></label>';
+  var lista='<div class="stack" style="margin-top:12px">'+(res.length?res.map(function(r){return '<button type="button" class="att" data-act="fgsel" data-v="'+r.id+'"><div class="n">'+esc(r.nome.slice(9,10)||'P')+'</div><div style="text-align:left"><b>'+esc(r.nome)+'</b><small>'+fgAge(r.nasc)+' · '+r.tl.length+' registros no Feegow</small></div></button>'}).join(''):'<div class="sub">Nenhum paciente encontrado.</div>')+'</div>';
+  var col1='<article class="card">'+busca+lista+'</article>';
+  var col2='';
+  if(!p){col2='<article class="card"><h2>Selecione um paciente</h2><div class="sub" style="margin-top:6px">Você verá as evoluções, os procedimentos e o rastreio de lotes, já organizados por data.</div></article>'}
+  else{
+    var all=fgItems();
+    var cnt={};all.forEach(function(e){cnt[e.kind]=(cnt[e.kind]||0)+1});
+    var vis=g.f==='all'?all:all.filter(function(e){return e.kind===g.f});
+    var chips=FG_KIND.map(function(k){var n=k[0]==='all'?all.length:(cnt[k[0]]||0);return '<button type="button" class="chip'+(g.f===k[0]?' on':'')+'" data-act="fgfilt" data-v="'+k[0]+'">'+k[1]+' · '+n+'</button>'}).join('');
+    var tl=vis.map(function(e){
+      var open=g.open===String(e.id);
+      var corpo=e.f.map(function(c){return '<div style="margin-top:8px"><div class="sub" style="font-weight:700">'+esc(c[0])+'</div><div style="white-space:pre-wrap;line-height:1.5">'+esc(c[1])+'</div></div>'}).join('');
+      var prev=e.f.length?esc(e.f[0][1].slice(0,90))+(e.f[0][1].length>90?'…':''):'';
+      return '<article class="card flat" style="padding:14px 18px"><button type="button" data-act="fgopen" data-v="'+e.id+'" style="all:unset;cursor:pointer;display:block;width:100%" aria-expanded="'+open+'"><div class="row wrap" style="justify-content:space-between;gap:8px"><b>'+esc(e.title)+'</b><span class="pill">'+fgDate(e.date)+'</span></div>'+(open?'':'<div class="sub" style="margin-top:4px">'+prev+'</div>')+'</button>'+(open?corpo:'')+'</article>';
+    }).join('')||'<div class="sub">Sem registros neste filtro.</div>';
+    var lotes=fgLotes(all);
+    var tab=lotes.length?'<article class="card"><div class="row wrap"><h2>Rastreio de lotes</h2>'+CT+'</div><div class="sub" style="margin:6px 0 10px">Lotes e validades encontrados nas evoluções. Útil para recall e auditoria.</div><div class="scroll"><table class="table"><thead><tr><th>Lote</th><th>Validade</th><th>Data</th></tr></thead><tbody>'+lotes.map(function(l){return '<tr><td><b>'+esc(l.l)+'</b></td><td>'+esc(l.v)+'</td><td>'+fgDate(l.d)+'</td></tr>'}).join('')+'</tbody></table></div></article>':'';
+    col2='<article class="card"><div class="row wrap" style="gap:16px"><div class="avt">'+esc(p.nome.slice(9,10)||'P')+'</div><div style="flex:1;min-width:180px"><div style="font-size:21px;font-weight:800">'+esc(p.nome)+'</div><div class="sub">'+fgAge(p.nasc)+' · última atividade em '+fgDate(all.length?all[0].date:'')+'</div></div></div><div class="row wrap" style="gap:6px;margin-top:14px">'+chips+'</div></article><div class="stack" style="margin-top:12px">'+tl+'</div>'+(tab?'<div style="margin-top:12px">'+tab+'</div>':'');
+  }
+  return '<div class="page">'+head+aviso+'<div class="cols"><div class="stack">'+col1+'</div><div class="stack">'+col2+'</div></div></div>';
+}
+
+var VIEWS={feegow:feegow,hoje:hoje,agenda:agenda,pacientes:pacientes,consulta:consulta,revisao:revisao,assinatura:assinatura,inovacoes:inovacoes,feedback:feedback};
 
 /* ---------- render ---------- */
 function render(opts){
@@ -1319,6 +1390,9 @@ document.addEventListener('click',function(e){
   var a=el.getAttribute('data-act'),v=el.getAttribute('data-v'),k=el.getAttribute('data-k');
   if(el.tagName==='INPUT'&&el.type==='checkbox'){/* tratado em change */return}
   switch(a){
+    case 'fgsel':S.fg.sel=+v;S.fg.f='all';S.fg.open='';render();break;
+    case 'fgfilt':S.fg.f=v;S.fg.open='';render();break;
+    case 'fgopen':S.fg.open=(S.fg.open===v?'':v);render();break;
     case 'go':if(v==='assinatura'&&!podeAssinar())return;go(v);break;
     case 'login2':entrar();break;
     case 'fillcode':S.login=2;render();var c=$('#cd');if(c)c.value='482915';break;
@@ -1406,6 +1480,7 @@ document.addEventListener('change',function(e){
 document.addEventListener('input',function(e){
   var el=e.target,b=el.getAttribute&&el.getAttribute('data-bind');if(!b)return;
   if(b==='busca'){S.busca=el.value;render();var n=$('#busca');n.focus();n.setSelectionRange(el.value.length,el.value.length);return}
+  if(b==='fgq'){S.fg.q=el.value;render();var fq=$('#fgq');if(fq){fq.focus();fq.setSelectionRange(el.value.length,el.value.length)}return}
   if(b==='zapnum'){S.zap=el.value;return}
   if(b==='pgm'){S.pgm=el.value;return}
   if(b.indexOf('qf:')===0){if(S.qf)S.qf[b.slice(3)]=el.value;return}
