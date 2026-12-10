@@ -1528,7 +1528,46 @@ var EXC=[
  ['prl','Prolactina','ng/mL',null,null,/^prolactina/],
  ['zn','Zinco','µg/dL',70,120,/^zinco/],
  ['hci','Homocisteína','µmol/L',null,15,/homocisteina/],
- ['fol','Ácido fólico','ng/mL',null,null,/acido folico|^folato/]
+ ['fol','Ácido fólico','ng/mL',null,null,/acido folico|^folato/],
+ ['prot','Proteínas totais','g/dL',6.0,8.3,/^proteinas? totais?$|^proteina total$|^proteinas$|^proteina$/],
+ ['alb','Albumina','g/dL',3.5,5.2,/^albumina$/],
+ ['glob','Globulina','g/dL',null,null,/^globulinas?$/],
+ ['shbg','SHBG','nmol/L',null,null,/^shbg|globulina ligadora/],
+ ['testl','Testosterona livre','ng/dL',null,null,/testosterona livre/],
+ ['testb','Testosterona biodisponível','ng/dL',null,null,/testosterona biodisponivel/],
+ ['vldl','VLDL','mg/dL',null,30,/^vldl/],
+ ['nhdl','Colesterol não HDL','mg/dL',null,null,/nao ?hdl/],
+ ['apob','Apolipoproteína B','mg/dL',null,null,/apolipoproteina b|^apo ?b/],
+ ['lpa','Lipoproteína (a)','mg/dL',null,30,/lipoproteina ?\(?a\)?$|^lp ?\(?a\)?$/],
+ ['tfg','Taxa de filtração glomerular','mL/min/1,73m²',null,null,/filtracao glomerular|^tfg|^egfr/],
+ ['pth','PTH','pg/mL',15,65,/^pth|paratorm/],
+ ['t3','T3 total','ng/dL',null,null,/^t3( total)?$/],
+ ['t4','T4 total','µg/dL',null,null,/^t4( total)?$/],
+ ['tpo','Anti-TPO','UI/mL',null,null,/anti ?tpo|peroxidase/],
+ ['atg','Anti-tireoglobulina','UI/mL',null,null,/anti ?tireoglobulina|anti ?tg/],
+ ['igf1','IGF-1','ng/mL',null,null,/^igf ?1|somatomedina/],
+ ['acth','ACTH','pg/mL',null,null,/^acth/],
+ ['ck','CPK','U/L',null,null,/^cpk$|^ck$|creatinofosfoquinase|creatina quinase|creatinoquinase/],
+ ['ldh','LDH','U/L',null,null,/^ldh|desidrogenase latica/],
+ ['amy','Amilase','U/L',null,null,/^amilase/],
+ ['lip','Lipase','U/L',null,null,/^lipase/],
+ ['tibc','Capacidade total de ligação do ferro','µg/dL',null,null,/capacidade.*ligacao.*ferro|^tibc/],
+ ['trf','Transferrina','mg/dL',null,null,/^transferrina/],
+ ['sat','Saturação da transferrina','%',null,null,/saturacao.*transferrina|indice de saturacao/],
+ ['bd','Bilirrubina direta','mg/dL',null,null,/bilirrubina direta/],
+ ['bi','Bilirrubina indireta','mg/dL',null,null,/bilirrubina indireta/],
+ ['se','Selênio','µg/L',null,null,/^selenio/],
+ ['cu','Cobre','µg/dL',null,null,/^cobre/],
+ ['and','Androstenediona','ng/dL',null,null,/androstenediona|androstenodiona/],
+ ['ohp','17-OH progesterona','ng/mL',null,null,/17 ?(oh|hidroxi) ?progesterona/],
+ ['gh','GH (hormônio do crescimento)','ng/mL',null,null,/^gh$|hormonio do crescimento|somatotrofico/],
+ ['hcg','Beta-hCG','mUI/mL',null,null,/beta ?hcg|^hcg/],
+ ['d3','Vitamina A','µg/dL',null,null,/^vitamina a$/],
+ ['ve','Vitamina E','mg/L',null,null,/^vitamina e$/],
+ ['vc','Vitamina C','mg/dL',null,null,/^vitamina c$|acido ascorbico/],
+ ['cai','Cálcio iônico','mmol/L',null,null,/calcio ionico|calcio ionizado/],
+ ['cl','Cloro','mEq/L',null,null,/^cloro|^cloreto/],
+ ['pcru','Proteína C reativa ultrassensível','mg/L',null,null,/pcr ultra|proteina c reativa ultra|pcr us/]
 ];
 function exNum(s){s=String(s).replace(/\s/g,'');if(s.indexOf(',')>-1)s=s.replace(/\./g,'').replace(',','.');var v=parseFloat(s);return isNaN(v)?null:v}
 function exKey(){return 'samia_ex_'+S.h.pid}
@@ -1588,14 +1627,23 @@ function pdfDate(lines){
   var tx=lines.join('\n'),m=/(?:coleta|colhid[oa]|data do exame|realizad[oa])[^0-9]{0,25}(\d{2})\/(\d{2})\/(\d{4})/i.exec(tx)||/(\d{2})\/(\d{2})\/(\d{4})/.exec(tx);
   return m?m[3]+'-'+m[2]+'-'+m[1]:'';
 }
+function exRefLike(n){
+  var t=String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9<>≤≥]+/g,' ').trim();
+  if(!t)return true;
+  if(/^[<>≤≥]/.test(t))return true;
+  if(/^(menor|maior|inferior|superior|superiores|inferiores|iguais?|igual|ate|acima|abaixo|entre|de|a|ou|e|resultados?|negativo|positivo|reagente|nao reagente|normal|normais|desejavel|otimo|otima|limitrofe|alto|alta|muito|baixo|baixa|meta|acao|homens?|mulheres?|criancas?|adultos?|adolescentes?|idosos?|gestantes?|fase|folicular|lutea|luteinica|ovulatorio|periovulatorio|pos|menopausa|valor|valores|referencia|referencias|risco|categoria|faixa|classificacao|sugerida|sob|com|sem|apos|jejum|idade|observacao|obs|nota|metodo|material|exame|resultado anterior|anterior|intermediario|aumentado|diminuido|indicativo|sugestivo|considerar|recomenda|recomendado|estagio|grau|nivel|niveis|ideal|aceitavel|elevado|elevada|critico|deficiencia|insuficiencia|suficiencia|toxicidade|sobrepeso|obesidade|diabetes|pre diabetes|prediabetes|tolerancia|hiperglicemia|hipoglicemia|inadequado|adequado|pacientes?|individuos?|populacao|sexo|masculino|feminino|em|no|na|para|por|se|conforme|segundo|ate|tabagistas?|nao tabagistas?|uso|dosagem|dosagens|total|liberado|assinado)\b/.test(t))return true;
+  if(/\b(iguais ou|ou superiores|ou inferiores|menor que|maior que|inferior a|superior a|abaixo de|acima de|ate)\s*$/.test(t))return true;
+  return false;
+}
 function exPlaus(e){
-  var n=String(e.n||'');
-  if(n.length<3||n.length>45||/\d{3,}/.test(n)||(n.match(/[A-Za-zÀ-ÿ]/g)||[]).length<3)return false;
-  if(/\b(rua|av|avenida|tel|fone|crm|cep|pagina|p[aá]g|data|coleta|paciente|nascimento|protocolo|pedido|medico|m[eé]dico|cpf|laudo|resultado|valores?|metodo|material|liberado|assinado)\b/i.test(n))return false;
+  var n=String(e.n||'').replace(/^[.\s:;-]+|[.\s:;-]+$/g,'');
+  if(n.length<2||n.length>48||/\d/.test(n.replace(/\b(?:t3|t4|b12|b6|d3|igf ?-?1|apo ?b|hba1c|25|17|\(?a\)?)\b/ig,'')))return false;
+  if((n.match(/[A-Za-zÀ-ÿ]/g)||[]).length<2||/\.{3,}|:\s*\S/.test(n))return false;
+  if(exRefLike(n))return false;
+  if(/\b(rua|avenida|tel|fone|crm|cep|pagina|nascimento|protocolo|pedido|medico|cpf|laudo|paciente|coleta|data)\b/i.test(n.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))return false;
   var u=String(e.u||'').trim();
-  var unitOk=/^(%|[a-zµμ]{1,6}\/[a-zµμ0-9³²]{1,6}|mg|g|ng|pg|µg|μg|mcg|mmol|mui|uui|ui|u|fl|mm3|mm³|mil|seg|segundos|ml|meq|mEq|mosm)/i.test(u);
-  var hasRef=(e.lo!=null||e.hi!=null);
-  return unitOk||hasRef;
+  var unitOk=/^(%|[a-zµμ]{1,6}\/[a-zµμ0-9³².,]{1,8}|mg|g|ng|pg|µg|μg|mcg|mmol|mui|uui|ui|u|fl|mm3|mm³|mil|seg|segundos|ml|meq|mosm)/i.test(u);
+  return unitOk;
 }
 async function pdfRead(file){
   S.h.pdf={busy:true,name:file.name,err:'',rows:[],ign:0};render();
@@ -1603,11 +1651,12 @@ async function pdfRead(file){
     var lines=await pdfText(file);
     if(!lines.join('').trim()){S.h.pdf={busy:false,name:file.name,err:'Este PDF não tem texto selecionável (parece uma imagem escaneada). Por enquanto, cole os valores na caixa abaixo.',rows:[],ign:0};render();return}
     var r=exParse(lines.join('\n'),''),seen={},rows=[],extra=0;
+    var drop=[],dseen={};
     r.ok.forEach(function(e){
       if(seen[e.k])return;
-      if(e.k.indexOf('x:')===0){if(!exPlaus(e))return;e.ex=1;extra++}
+      if(e.k.indexOf('x:')===0){if(!exPlaus(e)){var dk=e.n+'|'+e.tx;if(!dseen[dk]&&e.u&&!exRefLike(e.n)){dseen[dk]=1;drop.push(e.n+' '+e.tx+' '+e.u)}return}e.ex=1;extra++}
       seen[e.k]=1;rows.push(e)});
-    S.h.pdf={busy:false,name:file.name,err:rows.length?'':'Não reconheci nenhum exame neste PDF. Cole os valores na caixa abaixo.',rows:rows,extra:extra,nl:lines.length,ign:r.ok.length-rows.length,d:pdfDate(lines),raw:lines.slice(0,400)};
+    S.h.pdf={busy:false,name:file.name,err:rows.length?'':'Não reconheci nenhum exame neste PDF. Cole os valores na caixa abaixo.',rows:rows,extra:extra,nl:lines.length,ign:r.ok.length-rows.length,d:pdfDate(lines),raw:lines.slice(0,400),drop:drop.slice(0,80)};
   }catch(e){S.h.pdf={busy:false,name:file.name,err:'Não consegui ler o PDF agora. Verifique a internet e tente de novo, ou cole os valores abaixo.',rows:[],ign:0}}
   render();
 }
@@ -1617,7 +1666,7 @@ function pdfCard(){
   var body='';
   if(P&&P.err)body='<div class="sub" role="alert" style="color:var(--bad)">'+esc(P.err)+'</div>';
   if(P&&P.rows&&P.rows.length){
-    body='<div class="sub"><b>Reconheci '+P.rows.length+' exame(s)</b> em '+esc(P.name)+' ('+(P.rows.length-(P.extra||0))+' conhecidos'+(P.extra?' e '+P.extra+' fora da lista, sem referência padrão':'')+'; '+(P.nl||0)+' linhas de texto lidas). Desmarque o que não for exame, confira os valores e a data antes de salvar.</div><label class="lbl" for="pdfd" style="max-width:200px">Data da coleta<input class="in" id="pdfd" type="date" value="'+esc(P.d||'')+'"></label><div class="card flat" style="overflow-x:auto;padding:0"><table class="table"><tr><th></th><th>Exame</th><th>Valor</th><th>Referência</th></tr>'+P.rows.map(function(e,i){return '<tr><td><input type="checkbox" class="pdfck" data-i="'+i+'" checked aria-label="Incluir"></td><td><b>'+esc(e.n)+'</b>'+(e.ex?' <span class="sub">(fora da lista)</span>':'')+'</td><td class="num">'+(exOut(e)?'<span class="pill bad">'+esc(e.tx)+'</span>':'<b>'+esc(e.tx)+'</b>')+' <span class="sub">'+esc(e.u)+'</span></td><td class="sub">'+exRef(e)+'</td></tr>'}).join('')+'</table></div>'+(P.ign>0?'<div class="sub">'+P.ign+' leitura(s) repetida(s) ou descartada(s) por não parecerem exame.</div>':'')+(P.raw&&P.raw.length?'<details class="sub"><summary>Ver o texto que foi lido do PDF</summary><pre style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:12px">'+esc(P.raw.join('\n'))+'</pre></details>':'')+'<div class="row wrap" style="gap:8px"><button type="button" class="btn" data-act="pdfsave">Salvar estes resultados</button><button type="button" class="btn ghost" data-act="pdfdrop">Descartar</button></div>';
+    body='<div class="sub"><b>Reconheci '+P.rows.length+' exame(s)</b> em '+esc(P.name)+' ('+(P.rows.length-(P.extra||0))+' conhecidos'+(P.extra?' e '+P.extra+' fora da lista, sem referência padrão':'')+'; '+(P.nl||0)+' linhas de texto lidas). Desmarque o que não for exame, confira os valores e a data antes de salvar.</div><label class="lbl" for="pdfd" style="max-width:200px">Data da coleta<input class="in" id="pdfd" type="date" value="'+esc(P.d||'')+'"></label><div class="card flat" style="overflow-x:auto;padding:0"><table class="table"><tr><th></th><th>Exame</th><th>Valor</th><th>Referência</th></tr>'+P.rows.map(function(e,i){return '<tr><td><input type="checkbox" class="pdfck" data-i="'+i+'" checked aria-label="Incluir"></td><td><b>'+esc(e.n)+'</b>'+(e.ex?' <span class="sub">(fora da lista)</span>':'')+'</td><td class="num">'+(exOut(e)?'<span class="pill bad">'+esc(e.tx)+'</span>':'<b>'+esc(e.tx)+'</b>')+' <span class="sub">'+esc(e.u)+'</span></td><td class="sub">'+exRef(e)+'</td></tr>'}).join('')+'</table></div>'+(P.ign>0?'<div class="sub">'+P.ign+' leitura(s) repetida(s) ou descartada(s) por não parecerem exame.</div>':'')+(P.drop&&P.drop.length?'<details class="sub"><summary>Linhas com valor e unidade que ficaram de fora ('+P.drop.length+'): confira se algum é exame</summary><pre style="white-space:pre-wrap;max-height:200px;overflow:auto;font-size:12px">'+esc(P.drop.join('\n'))+'</pre></details>':'')+(P.raw&&P.raw.length?'<details class="sub"><summary>Ver o texto que foi lido do PDF</summary><pre style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:12px">'+esc(P.raw.join('\n'))+'</pre></details>':'')+'<div class="row wrap" style="gap:8px"><button type="button" class="btn" data-act="pdfsave">Salvar estes resultados</button><button type="button" class="btn ghost" data-act="pdfdrop">Descartar</button></div>';
   }
   return '<div class="card stack" style="gap:10px"><h2>Ler laudo em PDF</h2>'+up+body+'</div>';
 }
