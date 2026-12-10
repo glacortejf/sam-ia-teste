@@ -1382,7 +1382,7 @@ async function hOpen(id,nome){
     if(m){S.pac=m;S.pacTab='resumo';go('pacientes');return}
     S.fg.sel=+id;S.fg.f='all';S.fg.open='';go('feegow');return;
   }
-  S.h.pid=id;S.h.pat=null;S.h.load=true;S.h.exm='';S.h.exd='';S.h.extxt='';S.h.exsel=null;S.h.lerr='';S.h.tab='resumo';S.h.tq='';S.fg.f='all';S.fg.open='';
+  S.h.pid=id;S.h.pat=null;S.h.load=true;S.h.exm='';S.h.exd='';S.h.extxt='';S.h.exsel=null;S.h.pdf=null;S.h.lerr='';S.h.tab='resumo';S.h.tq='';S.fg.f='all';S.fg.open='';
   S.h.rec=S.h.rec.filter(function(r){return String(r.id)!==String(id)});S.h.rec.unshift({id:id,nome:nome||''});S.h.rec=S.h.rec.slice(0,8);
   go('fpac');
   try{var d=await hApi('/patient?id='+encodeURIComponent(id));if(String(S.h.pid)!==String(id))return;S.h.pat=hProc(d)}
@@ -1509,11 +1509,11 @@ function exCat(nome){var n=String(nome).normalize('NFD').replace(/[\u0300-\u036f
 function exParse(txt,d){
   var out=[],bad=[];
   String(txt).split(/\n/).forEach(function(l){
-    l=l.trim();if(!l)return;
+    l=l.trim().replace(/\b25\s*[-–]?\s*(?:oh|hidroxi\w*)/gi,'25OH');if(!l)return;
     var m=/^[-•*]?\s*(.+?)\s*(?:[:=;]|\t|\s)\s*([<>]?)\s*(-?\d+(?:[.,]\d+)*)\s*(.*)$/.exec(l);
     if(!m){bad.push(l);return}
-    var nome=m[1].replace(/[:=;]+$/,'').trim(),v=exNum(m[3]);if(v==null||!nome){bad.push(l);return}
-    var rest=m[4]||'',rf=/(?:ref\w*\.?:?\s*|\()\s*([<≤>≥]?)\s*(\d[\d.,]*)\s*(?:[-–]\s*(\d[\d.,]*))?\s*\)?/i.exec(rest);
+    var nome=m[1].replace(/[.:=;\s]+$/,'').trim(),v=exNum(m[3]);if(v==null||!nome){bad.push(l);return}
+    var rest=m[4]||'',rf=/(?:ref\w*\.?:?\s*|\()\s*([<≤>≥]?)\s*(\d[\d.,]*)\s*(?:(?:[-–]|a|até)\s*(\d[\d.,]*))?\s*\)?/i.exec(rest);
     var unit=rest.replace(rf?rf[0]:'','').trim().split(/\s+/)[0]||'';
     var c=exCat(nome),lo=c?c[3]:null,hi=c?c[4]:null;
     if(rf){var a=exNum(rf[2]),b=rf[3]?exNum(rf[3]):null;if(b!=null){lo=a;hi=b}else if(/[<≤]/.test(rf[1])){lo=null;hi=a}else if(/[>≥]/.test(rf[1])){lo=a;hi=null}}
@@ -1535,6 +1535,77 @@ function exAdd(){
 }
 function exDelDate(d){exSave(exLoad().filter(function(e){return e.d!==d}));S.h.exm='Coleta de '+fgDate(d)+' removida deste navegador.';render()}
 function exCsv(){var a=exLoad().sort(function(x,y){return x.d<y.d?-1:1});return 'data;exame;valor;unidade;referencia\n'+a.map(function(e){return [e.d,e.n,String(e.v).replace('.',','),e.u,exRef(e)].join(';')}).join('\n')}
+/* ---------- Ler laudo em PDF (tudo no navegador, nada sai do computador) ---------- */
+var PDFJS_V='3.11.174',pdfP=null;
+function pdfLoad(){
+  if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+  if(pdfP)return pdfP;
+  pdfP=new Promise(function(ok,no){
+    var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+PDFJS_V+'/pdf.min.js';
+    sc.onload=function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+PDFJS_V+'/pdf.worker.min.js';ok(window.pdfjsLib)};
+    sc.onerror=function(){pdfP=null;no(new Error('lib'))};document.head.appendChild(sc);
+  });return pdfP;
+}
+async function pdfText(file){
+  var lib=await pdfLoad(),buf=await file.arrayBuffer(),doc=await lib.getDocument({data:buf}).promise,lines=[];
+  for(var n=1;n<=doc.numPages;n++){
+    var pg=await doc.getPage(n),tc=await pg.getTextContent(),rows={};
+    tc.items.forEach(function(it){if(!it.str||!it.str.trim())return;var y=Math.round(it.transform[5]/3);var k=n+':'+y;(rows[k]=rows[k]||[]).push({x:it.transform[4],t:it.str})});
+    Object.keys(rows).sort(function(a,b){var A=a.split(':'),B=b.split(':');return (+A[0]-+B[0])||(+B[1]-+A[1])}).forEach(function(k){lines.push(rows[k].sort(function(a,b){return a.x-b.x}).map(function(i){return i.t}).join(' ').replace(/\s+/g,' ').trim())});
+  }
+  return lines;
+}
+function pdfDate(lines){
+  var tx=lines.join('\n'),m=/(?:coleta|colhid[oa]|data do exame|realizad[oa])[^0-9]{0,25}(\d{2})\/(\d{2})\/(\d{4})/i.exec(tx)||/(\d{2})\/(\d{2})\/(\d{4})/.exec(tx);
+  return m?m[3]+'-'+m[2]+'-'+m[1]:'';
+}
+async function pdfRead(file){
+  S.h.pdf={busy:true,name:file.name,err:'',rows:[],ign:0};render();
+  try{
+    var lines=await pdfText(file);
+    if(!lines.join('').trim()){S.h.pdf={busy:false,name:file.name,err:'Este PDF não tem texto selecionável (parece uma imagem escaneada). Por enquanto, cole os valores na caixa abaixo.',rows:[],ign:0};render();return}
+    var r=exParse(lines.join('\n'),''),seen={},rows=[];
+    r.ok.forEach(function(e){if(e.k.indexOf('x:')===0||seen[e.k])return;seen[e.k]=1;rows.push(e)});
+    S.h.pdf={busy:false,name:file.name,err:rows.length?'':'Não reconheci nenhum exame neste PDF. Cole os valores na caixa abaixo.',rows:rows,ign:r.ok.length-rows.length,d:pdfDate(lines)};
+  }catch(e){S.h.pdf={busy:false,name:file.name,err:'Não consegui ler o PDF agora. Verifique a internet e tente de novo, ou cole os valores abaixo.',rows:[],ign:0}}
+  render();
+}
+function pdfCard(){
+  var P=S.h.pdf;
+  var up='<div class="row wrap" style="gap:10px;align-items:center"><label class="btn" style="cursor:pointer">Escolher PDF do laudo<input id="expdf" type="file" accept="application/pdf" style="display:none"></label><span class="sub">'+(P&&P.busy?'Lendo '+esc(P.name)+'…':'O arquivo é lido neste computador e não é enviado a nenhum servidor.')+'</span></div>';
+  var body='';
+  if(P&&P.err)body='<div class="sub" role="alert" style="color:var(--bad)">'+esc(P.err)+'</div>';
+  if(P&&P.rows&&P.rows.length){
+    body='<div class="sub"><b>Reconheci '+P.rows.length+' exame(s)</b> em '+esc(P.name)+'. Confira os valores e a data antes de salvar.</div><label class="lbl" for="pdfd" style="max-width:200px">Data da coleta<input class="in" id="pdfd" type="date" value="'+esc(P.d||'')+'"></label><div class="card flat" style="overflow-x:auto;padding:0"><table class="table"><tr><th>Exame</th><th>Valor</th><th>Referência</th></tr>'+P.rows.map(function(e){return '<tr><td><b>'+esc(e.n)+'</b></td><td class="num">'+(exOut(e)?'<span class="pill bad">'+esc(e.tx)+'</span>':'<b>'+esc(e.tx)+'</b>')+' <span class="sub">'+esc(e.u)+'</span></td><td class="sub">'+exRef(e)+'</td></tr>'}).join('')+'</table></div>'+(P.ign>0?'<div class="sub">'+P.ign+' linha(s) repetida(s) ignorada(s).</div>':'')+'<div class="row wrap" style="gap:8px"><button type="button" class="btn" data-act="pdfsave">Salvar estes resultados</button><button type="button" class="btn ghost" data-act="pdfdrop">Descartar</button></div>';
+  }
+  return '<div class="card stack" style="gap:10px"><h2>Ler laudo em PDF</h2>'+up+body+'</div>';
+}
+function pdfSave(){
+  var P=S.h.pdf,d=($('#pdfd')||{}).value||'';
+  if(!P||!P.rows||!P.rows.length)return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){S.h.exm='Informe a data da coleta antes de salvar.';render();return}
+  var cur=exLoad();P.rows.forEach(function(n){n.d=d;cur=cur.filter(function(e){return !(e.d===n.d&&e.k===n.k)});cur.push(n)});
+  exSave(cur);S.h.exm=P.rows.length+' resultado(s) de '+fgDate(d)+' salvos a partir do PDF.';S.h.pdf=null;render();
+}
+function exDist(e,v){var lo=e.lo,hi=e.hi;if(lo!=null&&v<lo)return lo-v;if(hi!=null&&v>hi)return v-hi;return 0}
+function exMudou(g){
+  var out={mel:[],pio:[],est:[],sem:[]};
+  Object.keys(g).forEach(function(k){
+    var L=g[k].slice().sort(function(a,b){return a.d<b.d?-1:1});if(L.length<2)return;
+    var a=L[L.length-2],b=L[L.length-1],tx=b.n+': '+a.tx+' → '+b.tx+' '+b.u;
+    var ref=b.lo!=null||b.hi!=null;
+    if(!ref){out.sem.push(tx);return}
+    var da=exDist(b,a.v),db=exDist(b,b.v);
+    if(da===0&&db===0)out.est.push(tx);else if(db<da)out.mel.push(tx+(db===0?' (voltou à faixa)':''));else if(db>da)out.pio.push(tx+(da===0?' (saiu da faixa)':''));else out.est.push(tx);
+  });
+  return out;
+}
+function mudouCard(g){
+  var m=exMudou(g),n=m.mel.length+m.pio.length+m.est.length+m.sem.length;
+  if(!n)return '';
+  var col=function(t,l,cls){return l.length?'<div><div class="row" style="gap:8px;align-items:center"><span class="pill '+cls+'">'+t+' ('+l.length+')</span></div><ul style="margin:6px 0 0;padding-left:18px;line-height:1.55">'+l.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div>':''};
+  return '<div class="card stack" style="gap:12px"><h2>O que mudou desde a coleta anterior</h2>'+col('Aproximou-se da referência',m.mel,'')+col('Afastou-se da referência',m.pio,'bad')+col('Estável dentro da faixa',m.est,'')+col('Sem referência para comparar',m.sem,'warn')+'<div class="sub">Compara a última coleta com a anterior, exame a exame, só pela distância à faixa de referência. Não é interpretação clínica: a leitura é da médica.</div></div>'}
+
 function tabExR(h){
   var ex=exLoad(),dates=[],keys=[],g={};
   ex.forEach(function(e){if(dates.indexOf(e.d)<0)dates.push(e.d);if(!g[e.k]){g[e.k]=[];keys.push(e.k)}g[e.k].push(e)});
@@ -1563,7 +1634,7 @@ function tabExR(h){
       return '<div class="row wrap" style="gap:8px;border-top:1px solid var(--line2);padding-top:8px;align-items:flex-start"><span class="pill">'+fgDate(e.date)+'</span><div style="flex:1;min-width:200px;line-height:1.45">'+esc(tx.slice(0,260))+(tx.length>260?'…':'')+'</div><span class="pill '+(com?'':'warn')+'">'+(com?'há resultado lançado depois':'sem resultado lançado')+'</span></div>'}).join(''):'<div class="sub">Nenhum pedido de exame encontrado nos registros.</div>')+'</div>';
   var hoje=new Date().toISOString().slice(0,10);
   var form='<div class="card stack" style="gap:10px"><h2>Lançar resultados</h2><div class="sub">Uma linha por exame. Pode copiar do laudo e colar. Exemplos: <b>TSH 2,3 mUI/L</b> · <b>Glicemia 92</b> · <b>Ferritina 85 ng/mL (30-400)</b>. Se não informar a referência, uso a padrão de adultos quando o exame é conhecido.</div><div class="row wrap" style="gap:12px;align-items:flex-end"><label class="lbl" for="exd" style="max-width:200px">Data da coleta<input class="in" id="exd" type="date" max="'+hoje+'" value="'+esc(S.h.exd||'')+'"></label></div><label class="lbl" for="ext">Resultados<textarea class="in" id="ext" rows="7" placeholder="TSH 2,3 mUI/L&#10;HbA1c 5,4 %&#10;Vitamina D 28 ng/mL">'+esc(S.h.extxt||'')+'</textarea></label>'+(S.h.exm?'<div class="sub" role="status"><b>'+esc(S.h.exm)+'</b></div>':'')+'<div class="row wrap" style="gap:8px"><button type="button" class="btn" data-act="exadd">Salvar resultados</button>'+(ex.length?'<button type="button" class="btn ghost" data-act="excopy">Copiar tudo (planilha)</button>':'')+'</div><div class="sub">Os resultados ficam salvos neste navegador, neste computador. Para guardar no servidor e ler laudos em PDF automaticamente, falta a etapa jurídica de LGPD.</div></div>';
-  return '<div class="stack">'+tbl+graf+rq+form+'</div>';
+  return '<div class="stack">'+mudouCard(g)+tbl+graf+pdfCard()+rq+form+'</div>';
 }
 function hFmtTel(n){var d=String(n).replace(/\D/g,'');if(d.length===11)return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);if(d.length===10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return n}
 function hMed(a){a=a.slice().sort(function(x,y){return x-y});var m=Math.floor(a.length/2);return a.length?(a.length%2?a[m]:Math.round((a[m-1]+a[m])/2)):null}
@@ -1748,6 +1819,8 @@ document.addEventListener('click',function(e){
   var a=el.getAttribute('data-act'),v=el.getAttribute('data-v'),k=el.getAttribute('data-k');
   if(el.tagName==='INPUT'&&el.type==='checkbox'){/* tratado em change */return}
   switch(a){
+    case 'pdfsave':pdfSave();break;
+    case 'pdfdrop':S.h.pdf=null;render();break;
     case 'exadd':exAdd();break;
     case 'exdel':exDelDate(v);break;
     case 'exsel':S.h.exsel=(S.h.exsel===v?null:v);render();break;
@@ -1848,6 +1921,7 @@ document.addEventListener('change',function(e){
   if(a==='model'){S.model=el.value}
   if(a==='ptog'){var pp=S.pendAI[+el.getAttribute('data-k')];if(pp)pp.on=el.checked}
 });
+document.addEventListener('change',function(e){var t=e.target;if(t&&t.id==='expdf'&&t.files&&t.files[0]){pdfRead(t.files[0])}});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='rcode'){e.preventDefault();rLogin()}});
 document.addEventListener('input',function(e){
   var el=e.target,b=el.getAttribute&&el.getAttribute('data-bind');if(!b)return;
