@@ -77,14 +77,18 @@ http('helloHttp', async (req, res) => {
       const ok = r && r.j && r.j.success && Array.isArray(r.j.content);
       if (req.query.keys) { res.json({ st: r && r.s, ok, formato: usado, n: ok ? r.j.content.length : null, keys: ok && r.j.content[0] ? Object.keys(r.j.content[0]) : [], top: r && r.j ? Object.keys(r.j) : [] }); return; }
       if (!ok) { res.json({ itens: null, st: r && r.s }); return; }
-      const pick = (o, re) => { const k = Object.keys(o).find(x => re.test(x) && o[x] != null && typeof o[x] !== 'object' && String(o[x]).trim() !== ''); return k ? strip(o[k], 120) : ''; };
+      const pick = (o, re) => { const k = Object.keys(o).find(x => re.test(x) && o[x] != null && typeof o[x] !== 'object' && String(o[x]).trim() !== '' && !/^\d+$/.test(String(o[x]).trim())); return k ? strip(o[k], 120) : ''; };
+      const pid = (o, re) => { const k = Object.keys(o).find(x => re.test(x) && o[x] != null && /^\d+$/.test(String(o[x]))); return k ? String(o[k]) : ''; };
+      const yes = v => v === true || v === 1 || v === '1' || v === 'true' || v === 'S' || v === 'sim';
       let itens = r.j.content.slice(0, 120).map(o => ({
-        pid: pick(o, /^paciente_?id$|^id_?paciente$|^patient_?id$/i).replace(/\D/g, ''),
+        pid: pid(o, /^paciente_?id$|^id_?paciente$|^patient_?id$/i),
         nome: pick(o, /^(nome_?paciente|paciente_?nome|paciente|nome)$/i),
         hora: (pick(o, /^(hora|horario|hora_?inicio|hora_?inicial|time)$/i) || '').slice(0, 5),
         proc: pick(o, /procedimento/i),
         status: pick(o, /status/i),
-        prof: pick(o, /profissional/i)
+        prof: pick(o, /profissional/i),
+        tags: [yes(o.primeiro_agendamento) ? 'primeira vez' : '', yes(o.telemedicina) ? 'telemedicina' : '', yes(o.encaixe) ? 'encaixe' : '', o.duracao ? o.duracao + ' min' : ''].filter(Boolean),
+        nota: strip(o.notas, 140)
       }));
       const falta = itens.filter(i => i.pid && !i.nome);
       await Promise.all(falta.slice(0, 40).map(async i => { const c = await g('/patient/search?paciente_id=' + i.pid); i.nome = strip(((c.j && c.j.content) || {}).nome, 120); }));
