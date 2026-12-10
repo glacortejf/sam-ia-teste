@@ -98,6 +98,23 @@ http('helloHttp', async (req, res) => {
       return;
     }
 
+    if (path === '/laudos') {
+      const id = String(req.query.id || '').replace(/\D/g, '');
+      if (!id) { res.status(400).json({ erro: 'id' }); return; }
+      const hoje = iso(new Date());
+      const r = await g('/medical-reports/get-laudos-list?patient_id=' + id + '&start_date=2000-01-01&end_date=' + hoje);
+      const ok = r.j && r.j.success && Array.isArray(r.j.content);
+      if (req.query.probe) {
+        const cands = ['/patient/files', '/patient/list-files', '/patient/documents', '/patient/arquivos', '/medical-record/files', '/medical-record/attachments', '/patient/exam-requests'];
+        const out = {};
+        for (const c of cands) { const x = await g(c + '?paciente_id=' + id + '&patient_id=' + id); out[c] = { s: x.s, ok: !!(x.j && x.j.success), n: x.j && Array.isArray(x.j.content) ? x.j.content.length : null, msg: x.j && typeof x.j.content === 'string' ? x.j.content.slice(0, 80) : (x.j && x.j.message ? String(x.j.message).slice(0, 80) : '') }; }
+        res.json({ laudos: { s: r.s, ok, n: ok ? r.j.content.length : null, msg: r.j && typeof r.j.content === 'string' ? r.j.content.slice(0, 120) : '', keys: ok && r.j.content[0] ? Object.keys(r.j.content[0]) : [] }, out });
+        return;
+      }
+      res.json({ itens: ok ? r.j.content.slice(0, 100).map(x => ({ id: x.lab_report_id, data: x.lab_report_date || x.request_date, status: x.status && x.status.message })) : null, st: r.s });
+      return;
+    }
+
     if (path === '/patient') {
       const id = String(req.query.id || '').replace(/\D/g, '');
       if (!id) { res.status(400).json({ erro: 'id' }); return; }
