@@ -1507,7 +1507,7 @@ function exCat(nome){var n=String(nome).normalize('NFD').replace(/[\u0300-\u036f
 function exParse(txt,d){
   var out=[],bad=[];
   String(txt).split(/\n/).forEach(function(l){
-    l=l.trim().replace(/\b25\s*[-–]?\s*(?:oh|hidroxi\w*)/gi,'25OH');if(!l)return;
+    l=l.trim().replace(/\b25\s*[-–]?\s*(?:oh|hidroxi\w*)/gi,'OH25');if(!l)return;
     var m=/^[-•*]?\s*(.+?)\s*(?:[:=;]|\t|\s)\s*([<>]?)\s*(-?\d+(?:[.,]\d+)*)\s*(.*)$/.exec(l);
     if(!m){bad.push(l);return}
     var nome=m[1].replace(/[.:=;\s]+$/,'').trim(),v=exNum(m[3]);if(v==null||!nome){bad.push(l);return}
