@@ -64,6 +64,36 @@ http('helloHttp', async (req, res) => {
       return;
     }
 
+    if (path === '/agenda') {
+      const hoje = new Date(Date.now() - 3 * 3600000);
+      let d = String(req.query.d || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = iso(hoje);
+      let r = null, usado = '';
+      for (const [nome, f] of [['iso', x => x], ['br', br]]) {
+        r = await g('/appoints/search?data_start=' + f(d) + '&data_end=' + f(d));
+        usado = nome;
+        if (r.j && r.j.success) break;
+      }
+      const ok = r && r.j && r.j.success && Array.isArray(r.j.content);
+      if (req.query.keys) { res.json({ st: r && r.s, ok, formato: usado, n: ok ? r.j.content.length : null, keys: ok && r.j.content[0] ? Object.keys(r.j.content[0]) : [], top: r && r.j ? Object.keys(r.j) : [] }); return; }
+      if (!ok) { res.json({ itens: null, st: r && r.s }); return; }
+      const pick = (o, re) => { const k = Object.keys(o).find(x => re.test(x) && o[x] != null && typeof o[x] !== 'object' && String(o[x]).trim() !== ''); return k ? strip(o[k], 120) : ''; };
+      let itens = r.j.content.slice(0, 120).map(o => ({
+        pid: pick(o, /^paciente_?id$|^id_?paciente$|^patient_?id$/i).replace(/\D/g, ''),
+        nome: pick(o, /^(nome_?paciente|paciente_?nome|paciente|nome)$/i),
+        hora: (pick(o, /^(hora|horario|hora_?inicio|hora_?inicial|time)$/i) || '').slice(0, 5),
+        proc: pick(o, /procedimento/i),
+        status: pick(o, /status/i),
+        prof: pick(o, /profissional/i)
+      }));
+      const falta = itens.filter(i => i.pid && !i.nome);
+      await Promise.all(falta.slice(0, 40).map(async i => { const c = await g('/patient/search?paciente_id=' + i.pid); i.nome = strip(((c.j && c.j.content) || {}).nome, 120); }));
+      itens = itens.filter(i => i.pid).sort((a, b) => a.hora < b.hora ? -1 : a.hora > b.hora ? 1 : 0);
+      console.log(JSON.stringify({ ev: 'agenda', quem: me.n, data: d, n: itens.length }));
+      res.json({ itens, data: d });
+      return;
+    }
+
     if (path === '/patient') {
       const id = String(req.query.id || '').replace(/\D/g, '');
       if (!id) { res.status(400).json({ erro: 'id' }); return; }

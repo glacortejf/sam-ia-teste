@@ -558,7 +558,7 @@ function hoje(){
   var rasc=S.n>0&&!S.signed?'<button type="button" class="att" data-act="go" data-v="revisao"><div class="n w">'+(pr||'!')+'</div><div><b>Rascunho da Paciente Exemplo A.</b><small>'+(pr?pr+' itens para você conferir':'Tudo conferido, falta assinar')+'</small></div></button>':'<button type="button" class="att" data-act="go" data-v="revisao"><div class="n w">2</div><div><b>Rascunhos para revisar</b><small>Prontos há menos de 1 hora</small></div></button>';
   var ass=S.signed?'':'<button type="button" class="att" data-act="go" data-v="'+(S.n>0?'assinatura':'revisao')+'"><div class="n">1</div><div><b>Aguardando assinatura</b><small>Prontuário revisado, falta assinar</small></div></button>';
   return '<div class="page"><div class="head"><div class="t"><div class="sub">Terça-feira, 3 de novembro</div><h1>Bom dia, Dra. Exemplo</h1></div><button type="button" class="btn ghost" data-act="go" data-v="agenda">Ver agenda completa</button></div>'+
-  '<div style="margin-bottom:16px">'+buscaHero()+'</div>'+
+  '<div class="stack" style="margin-bottom:16px">'+buscaHero()+(S.h.ag.it===undefined?(hLoadAg(),''):'')+agCard()+'</div>'+
   '<div class="cols"><div class="stack">'+
   '<article class="card dark"><div class="row wrap"><span class="eyebrow" style="color:#7EE0CF">Briefing da manhã</span>'+CT+'</div><h2 style="margin:10px 0 8px;font-size:19px;color:#fff">Seu dia em 20 segundos</h2><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;line-height:1.5"><li>3 consultas suas hoje; 1 é primeira consulta e já tem anamnese preenchida.</li><li>Paciente Exemplo A. (14:00): TSH registrado há 14 meses.</li><li>Paciente Exemplo D. (16:30) faltou a 2 das últimas 4 consultas. Vale confirmar.</li><li>2 rascunhos de ontem esperam a sua conferência.</li></ul>'+vt('brief')+'</article>'+
   '<article class="card"><div class="row wrap"><span class="eyebrow">Próxima consulta · 14:00 – 16:00</span></div><div class="row wrap" style="margin-top:16px;gap:18px"><div class="avt">PA</div><div style="flex:1;min-width:200px"><div style="font-size:21px;font-weight:800">Paciente Exemplo A.</div><div class="sub" style="margin-top:3px">Retorno · Emagrecimento e metabolismo <span class="pill" style="margin-left:6px">Telemedicina</span></div></div><button type="button" class="btn lg" data-act="startcons">'+ic('cons',20)+'Iniciar consulta</button></div><div class="chks" style="margin-top:18px"><div class="chk"><i>✓</i>Anamnese preenchida</div><div class="chk"><i>✓</i>Exames anexados</div><div class="chk"><i>✓</i>Agenda sem conflito</div></div></article>'+
@@ -1302,7 +1302,7 @@ var NAVR=[['hoje','Início','hoje'],['fpac','Paciente','pac']];
 S.h={q:'',res:null,busy:false,err:'',tok:null,nome:'',exp:0,pid:null,pat:null,load:false,tab:'resumo',tq:'',rec:[],lerr:''};
 function hSave(){try{sessionStorage.setItem('samia_rt',JSON.stringify({t:S.h.tok,n:S.h.nome,e:S.h.exp}))}catch(e){}}
 function hLoad(){try{var o=JSON.parse(sessionStorage.getItem('samia_rt')||'null');if(o&&o.e>Date.now()){S.h.tok=o.t;S.h.nome=o.n;S.h.exp=o.e;S.logged=true;S.view='hoje'}}catch(e){}}
-if(REAL)hLoad();
+if(REAL){hLoad();if(S.logged)setTimeout(hLoadAg,0)}
 function hOut(msg){S.h.tok=null;S.logged=false;S.h.pat=null;S.h.pid=null;S.h.res=null;S.h.q='';S.h.rec=[];try{sessionStorage.removeItem('samia_rt')}catch(e){}S.err=msg||'';render()}
 async function hApi(path){
   var r;try{r=await fetch(RAPI+path,{headers:{'X-Samia-Token':S.h.tok||''}})}catch(e){throw new Error('rede')}
@@ -1315,7 +1315,7 @@ async function rLogin(){
   try{var r=await fetch(RAPI+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})});
     if(r.status===429)S.err='Muitas tentativas. Aguarde alguns minutos e tente de novo.';
     else if(!r.ok)S.err='Código incorreto.';
-    else{var d=await r.json();S.h.tok=d.token;S.h.nome=d.nome;S.h.exp=d.exp;hSave();S.logged=true;S.view='hoje';S.err=''}
+    else{var d=await r.json();S.h.tok=d.token;S.h.nome=d.nome;S.h.exp=d.exp;hSave();S.logged=true;S.view='hoje';S.err='';hLoadAg()}
   }catch(e){S.err='Não consegui falar com o servidor. Verifique a internet e tente de novo.'}
   S.h.busy=false;render({scroll:true});setTimeout(function(){var q=$('#hq');if(q)q.focus()},50);
 }
@@ -1348,13 +1348,33 @@ function hResHtml(){
   return '<div class="stack" style="gap:8px">'+h.res.map(function(r){var a=hAge(r.nasc);return '<button type="button" class="att" data-act="hopen" data-v="'+esc(r.id)+'" data-k="'+esc(r.nome)+'" style="color:var(--ink)"><div class="n">'+esc((r.nome||'P').charAt(0))+'</div><div style="text-align:left"><b style="color:var(--ink)">'+esc(r.nome)+'</b><small style="color:var(--mut)">'+(a!==''?a+' anos':'Idade não informada')+'</small></div></button>'}).join('')+'</div>';
 }
 function hRes(){var e=$('#hres');if(e)e.innerHTML=hResHtml()}
+/* ---------- Pacientes de hoje ---------- */
+S.h.ag={it:undefined,load:false,t:0,err:false};
+function agPaint(){var e=$('#agcard');if(e&&S.view==='hoje')e.outerHTML=agCard()}
+function agOk(i){return !/cancel|desmarc|falt/i.test(i.status||'')}
+async function hLoadAg(){
+  if(!REAL){S.h.ag={it:[{pid:9001,nome:FG_DEMO[0].nome,hora:'09:00',proc:'Retorno',status:'Confirmado'},{pid:9003,nome:FG_DEMO[2].nome,hora:'10:30',proc:'Consulta',status:'Marcado'},{pid:9002,nome:FG_DEMO[1].nome,hora:'14:00',proc:'Primeira consulta',status:'Marcado'}],load:false,t:Date.now(),err:false};return}
+  if(!S.h.tok||S.h.ag.load)return;
+  S.h.ag.load=true;agPaint();
+  try{var d=await hApi('/agenda');S.h.ag={it:d.itens,load:false,t:Date.now(),err:d.itens===null}}
+  catch(e){if(e.message==='sessao')return;S.h.ag={it:null,load:false,t:Date.now(),err:true}}
+  agPaint();
+}
+function agCard(){
+  var a=S.h.ag,hoje=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'});
+  var it=(a.it||[]).filter(agOk);
+  var body=a.load&&a.it===undefined?'<div class="sub">Carregando a agenda do dia…</div>':a.err||a.it===null?'<div class="sub">Não consegui carregar a agenda de hoje. Use a busca acima ou toque em Atualizar.</div>':!it.length?'<div class="sub">Nenhum paciente agendado para hoje.</div>':'<div class="stack" style="gap:0">'+it.map(function(i){return '<button type="button" class="it" data-act="hopen" data-v="'+esc(i.pid)+'" data-k="'+esc(i.nome)+'" style="width:100%;border:0;border-top:1px solid var(--line2);background:none;text-align:left;display:flex;gap:14px;align-items:center;padding:14px 4px;cursor:pointer;color:var(--ink)"><span class="pill" style="min-width:56px;text-align:center">'+esc(i.hora||'—')+'</span><span style="flex:1;min-width:0"><b style="display:block">'+esc(i.nome||'Paciente')+'</b><span class="sub">'+esc([i.proc,i.status].filter(Boolean).join(' · '))+'</span></span><span class="sub" aria-hidden="true">Abrir ficha</span></button>'}).join('')+'</div>';
+  return '<article class="card" id="agcard"><div class="row wrap" style="gap:10px;align-items:center"><h2 style="margin:0">Pacientes de hoje</h2><span class="sub">'+esc(hoje)+(it.length?' · '+it.length+' agendado'+(it.length>1?'s':''):'')+'</span><span class="sp"></span><button type="button" class="btn ghost sm" data-act="agrefresh">Atualizar</button></div><div style="margin-top:8px">'+body+'</div></article>';
+}
+setInterval(function(){if(REAL&&S.logged&&S.view==='hoje'&&Date.now()-S.h.ag.t>300000)hLoadAg()},60000);
+
 function buscaHero(){
   return '<section class="card dark" style="padding:28px 28px 22px"><div class="eyebrow" style="color:#7EE0CF">Prontuário Feegow'+(REAL?'':' · demonstração')+'</div><h2 style="margin:10px 0 6px;font-size:26px;color:#fff;line-height:1.2">Qual paciente você vai atender?</h2><div class="sub" style="color:#B9CFCB;margin-bottom:14px">Digite o nome e veja o resumo, a linha do tempo, a evolução e os contatos.'+(REAL?'':' Teste com "Exemplo".')+'</div><label class="lbl" for="hq" style="margin:0"><input class="in" id="hq" data-bind="hq" value="'+esc(S.h.q)+'" placeholder="Digite o nome do paciente" autocomplete="off" style="height:58px;font-size:18px;color:var(--ink)"></label><div id="hres" style="margin-top:12px" aria-live="polite">'+hResHtml()+'</div></section>';
 }
 function hojeReal(){
   var hr=new Date().getHours(),sd=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';
   var rec=S.h.rec.length?'<article class="card flat lst"><div style="padding:18px 22px 6px"><h2>Vistos nesta sessão</h2></div>'+S.h.rec.map(function(r){return '<button type="button" class="it" data-act="hopen" data-v="'+esc(r.id)+'" data-k="'+esc(r.nome)+'" style="width:100%;border:0;border-top:1px solid var(--line2);background:none;text-align:left"><div class="nm">'+esc(r.nome)+'</div></button>'}).join('')+'</article>':'';
-  return '<div class="page"><div class="head"><div class="t"><h1>'+sd+(S.h.nome?', '+esc(S.h.nome):'')+'</h1></div></div><div class="stack">'+buscaHero()+rec+'<div class="sub">Dados do Feegow em modo somente leitura. O SAM.IA não grava nada no prontuário. Cada consulta fica registrada no log de auditoria, com quem viu e qual paciente.</div></div></div>';
+  return '<div class="page"><div class="head"><div class="t"><h1>'+sd+(S.h.nome?', '+esc(S.h.nome):'')+'</h1></div></div><div class="stack">'+buscaHero()+agCard()+rec+'<div class="sub">Dados do Feegow em modo somente leitura. O SAM.IA não grava nada no prontuário. Cada consulta fica registrada no log de auditoria, com quem viu e qual paciente.</div></div></div>';
 }
 async function hOpen(id,nome){
   if(!REAL){
@@ -1732,6 +1752,7 @@ document.addEventListener('click',function(e){
     case 'exdel':exDelDate(v);break;
     case 'exsel':S.h.exsel=(S.h.exsel===v?null:v);render();break;
     case 'excopy':try{navigator.clipboard.writeText(exCsv()).then(function(){toast('Copiado. Cole na planilha.')},function(){toast('Não consegui copiar')})}catch(x){toast('Não consegui copiar')}break;
+    case 'agrefresh':hLoadAg();break;
     case 'rlogin':rLogin();break;
     case 'hout':hOut('');break;
     case 'hopen':hOpen(v,k);break;
