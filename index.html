@@ -1497,7 +1497,38 @@ var EXC=[
  ['tgp','TGP (ALT)','U/L',null,41,/^tgp|^alt$/],
  ['pcr','PCR','mg/L',null,5,/^pcr|proteina c/],
  ['testo','Testosterona total','ng/dL',null,null,/testosterona total|^testosterona$/],
- ['hb','Hemoglobina','g/dL',null,null,/^hemoglobina$|^hb$/]
+ ['hb','Hemoglobina','g/dL',null,null,/^hemoglobina$|^hb$|^hemoglobina (total|dosagem)/],
+ ['hem','Hemácias','milhões/mm³',null,null,/^hemacias|^eritrocitos|^globulos vermelhos/],
+ ['ht','Hematócrito','%',null,null,/^hematocrito|^ht$/],
+ ['vcm','VCM','fL',80,100,/^vcm|volume corpuscular medio/],
+ ['hcm','HCM','pg',27,33,/^hcm|hemoglobina corpuscular media/],
+ ['chcm','CHCM','g/dL',32,36,/^chcm|concentracao.*hemoglobina corpuscular/],
+ ['rdw','RDW','%',11.5,14.5,/^rdw/],
+ ['leu','Leucócitos','/mm³',null,null,/^leucocitos|^globulos brancos/],
+ ['plq','Plaquetas','/mm³',null,null,/^plaquetas/],
+ ['vhs','VHS','mm/h',null,null,/^vhs|velocidade de hemossedimentacao/],
+ ['ure','Ureia','mg/dL',10,50,/^ureia/],
+ ['au','Ácido úrico','mg/dL',null,null,/acido urico/],
+ ['na','Sódio','mEq/L',135,145,/^sodio/],
+ ['k','Potássio','mEq/L',3.5,5.1,/^potassio/],
+ ['ca','Cálcio','mg/dL',8.6,10.2,/^calcio/],
+ ['mg','Magnésio','mg/dL',1.6,2.6,/^magnesio/],
+ ['fos','Fósforo','mg/dL',2.5,4.5,/^fosforo/],
+ ['ggt','Gama GT','U/L',null,null,/^gama ?gt|^ggt|gama glutamil/],
+ ['fa','Fosfatase alcalina','U/L',40,129,/fosfatase alcalina/],
+ ['bt','Bilirrubina total','mg/dL',0.2,1.2,/bilirrubina total|^bilirrubinas totais/],
+ ['fe','Ferro sérico','µg/dL',null,null,/^ferro( serico)?$/],
+ ['psa','PSA total','ng/mL',null,4,/^psa( total)?$/],
+ ['cort','Cortisol','µg/dL',null,null,/^cortisol/],
+ ['dhea','DHEA-S','µg/dL',null,null,/dhea/],
+ ['e2','Estradiol','pg/mL',null,null,/^estradiol|^e2$/],
+ ['prog','Progesterona','ng/mL',null,null,/^progesterona/],
+ ['fsh','FSH','mUI/mL',null,null,/^fsh|folículo|foliculo estimulante/],
+ ['lh','LH','mUI/mL',null,null,/^lh$|luteinizante/],
+ ['prl','Prolactina','ng/mL',null,null,/^prolactina/],
+ ['zn','Zinco','µg/dL',70,120,/^zinco/],
+ ['hci','Homocisteína','µmol/L',null,15,/homocisteina/],
+ ['fol','Ácido fólico','ng/mL',null,null,/acido folico|^folato/]
 ];
 function exNum(s){s=String(s).replace(/\s/g,'');if(s.indexOf(',')>-1)s=s.replace(/\./g,'').replace(',','.');var v=parseFloat(s);return isNaN(v)?null:v}
 function exKey(){return 'samia_ex_'+S.h.pid}
@@ -1557,14 +1588,26 @@ function pdfDate(lines){
   var tx=lines.join('\n'),m=/(?:coleta|colhid[oa]|data do exame|realizad[oa])[^0-9]{0,25}(\d{2})\/(\d{2})\/(\d{4})/i.exec(tx)||/(\d{2})\/(\d{2})\/(\d{4})/.exec(tx);
   return m?m[3]+'-'+m[2]+'-'+m[1]:'';
 }
+function exPlaus(e){
+  var n=String(e.n||'');
+  if(n.length<3||n.length>45||/\d{3,}/.test(n)||(n.match(/[A-Za-zÀ-ÿ]/g)||[]).length<3)return false;
+  if(/\b(rua|av|avenida|tel|fone|crm|cep|pagina|p[aá]g|data|coleta|paciente|nascimento|protocolo|pedido|medico|m[eé]dico|cpf|laudo|resultado|valores?|metodo|material|liberado|assinado)\b/i.test(n))return false;
+  var u=String(e.u||'').trim();
+  var unitOk=/^(%|[a-zµμ]{1,6}\/[a-zµμ0-9³²]{1,6}|mg|g|ng|pg|µg|μg|mcg|mmol|mui|uui|ui|u|fl|mm3|mm³|mil|seg|segundos|ml|meq|mEq|mosm)/i.test(u);
+  var hasRef=(e.lo!=null||e.hi!=null);
+  return unitOk||hasRef;
+}
 async function pdfRead(file){
   S.h.pdf={busy:true,name:file.name,err:'',rows:[],ign:0};render();
   try{
     var lines=await pdfText(file);
     if(!lines.join('').trim()){S.h.pdf={busy:false,name:file.name,err:'Este PDF não tem texto selecionável (parece uma imagem escaneada). Por enquanto, cole os valores na caixa abaixo.',rows:[],ign:0};render();return}
-    var r=exParse(lines.join('\n'),''),seen={},rows=[];
-    r.ok.forEach(function(e){if(e.k.indexOf('x:')===0||seen[e.k])return;seen[e.k]=1;rows.push(e)});
-    S.h.pdf={busy:false,name:file.name,err:rows.length?'':'Não reconheci nenhum exame neste PDF. Cole os valores na caixa abaixo.',rows:rows,ign:r.ok.length-rows.length,d:pdfDate(lines)};
+    var r=exParse(lines.join('\n'),''),seen={},rows=[],extra=0;
+    r.ok.forEach(function(e){
+      if(seen[e.k])return;
+      if(e.k.indexOf('x:')===0){if(!exPlaus(e))return;e.ex=1;extra++}
+      seen[e.k]=1;rows.push(e)});
+    S.h.pdf={busy:false,name:file.name,err:rows.length?'':'Não reconheci nenhum exame neste PDF. Cole os valores na caixa abaixo.',rows:rows,extra:extra,nl:lines.length,ign:r.ok.length-rows.length,d:pdfDate(lines),raw:lines.slice(0,400)};
   }catch(e){S.h.pdf={busy:false,name:file.name,err:'Não consegui ler o PDF agora. Verifique a internet e tente de novo, ou cole os valores abaixo.',rows:[],ign:0}}
   render();
 }
@@ -1574,7 +1617,7 @@ function pdfCard(){
   var body='';
   if(P&&P.err)body='<div class="sub" role="alert" style="color:var(--bad)">'+esc(P.err)+'</div>';
   if(P&&P.rows&&P.rows.length){
-    body='<div class="sub"><b>Reconheci '+P.rows.length+' exame(s)</b> em '+esc(P.name)+'. Confira os valores e a data antes de salvar.</div><label class="lbl" for="pdfd" style="max-width:200px">Data da coleta<input class="in" id="pdfd" type="date" value="'+esc(P.d||'')+'"></label><div class="card flat" style="overflow-x:auto;padding:0"><table class="table"><tr><th>Exame</th><th>Valor</th><th>Referência</th></tr>'+P.rows.map(function(e){return '<tr><td><b>'+esc(e.n)+'</b></td><td class="num">'+(exOut(e)?'<span class="pill bad">'+esc(e.tx)+'</span>':'<b>'+esc(e.tx)+'</b>')+' <span class="sub">'+esc(e.u)+'</span></td><td class="sub">'+exRef(e)+'</td></tr>'}).join('')+'</table></div>'+(P.ign>0?'<div class="sub">'+P.ign+' linha(s) repetida(s) ignorada(s).</div>':'')+'<div class="row wrap" style="gap:8px"><button type="button" class="btn" data-act="pdfsave">Salvar estes resultados</button><button type="button" class="btn ghost" data-act="pdfdrop">Descartar</button></div>';
+    body='<div class="sub"><b>Reconheci '+P.rows.length+' exame(s)</b> em '+esc(P.name)+' ('+(P.rows.length-(P.extra||0))+' conhecidos'+(P.extra?' e '+P.extra+' fora da lista, sem referência padrão':'')+'; '+(P.nl||0)+' linhas de texto lidas). Desmarque o que não for exame, confira os valores e a data antes de salvar.</div><label class="lbl" for="pdfd" style="max-width:200px">Data da coleta<input class="in" id="pdfd" type="date" value="'+esc(P.d||'')+'"></label><div class="card flat" style="overflow-x:auto;padding:0"><table class="table"><tr><th></th><th>Exame</th><th>Valor</th><th>Referência</th></tr>'+P.rows.map(function(e,i){return '<tr><td><input type="checkbox" class="pdfck" data-i="'+i+'" checked aria-label="Incluir"></td><td><b>'+esc(e.n)+'</b>'+(e.ex?' <span class="sub">(fora da lista)</span>':'')+'</td><td class="num">'+(exOut(e)?'<span class="pill bad">'+esc(e.tx)+'</span>':'<b>'+esc(e.tx)+'</b>')+' <span class="sub">'+esc(e.u)+'</span></td><td class="sub">'+exRef(e)+'</td></tr>'}).join('')+'</table></div>'+(P.ign>0?'<div class="sub">'+P.ign+' leitura(s) repetida(s) ou descartada(s) por não parecerem exame.</div>':'')+(P.raw&&P.raw.length?'<details class="sub"><summary>Ver o texto que foi lido do PDF</summary><pre style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:12px">'+esc(P.raw.join('\n'))+'</pre></details>':'')+'<div class="row wrap" style="gap:8px"><button type="button" class="btn" data-act="pdfsave">Salvar estes resultados</button><button type="button" class="btn ghost" data-act="pdfdrop">Descartar</button></div>';
   }
   return '<div class="card stack" style="gap:10px"><h2>Ler laudo em PDF</h2>'+up+body+'</div>';
 }
@@ -1582,6 +1625,10 @@ function pdfSave(){
   var P=S.h.pdf,d=($('#pdfd')||{}).value||'';
   if(!P||!P.rows||!P.rows.length)return;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){S.h.exm='Informe a data da coleta antes de salvar.';render();return}
+  var ok={};Array.prototype.forEach.call(document.querySelectorAll('.pdfck'),function(c){if(c.checked)ok[c.getAttribute('data-i')]=1});
+  var sel=P.rows.filter(function(e,i){return ok[i]});
+  if(!sel.length){S.h.exm='Marque ao menos um exame para salvar.';render();return}
+  P.rows=sel;
   var cur=exLoad();P.rows.forEach(function(n){n.d=d;cur=cur.filter(function(e){return !(e.d===n.d&&e.k===n.k)});cur.push(n)});
   exSave(cur);S.h.exm=P.rows.length+' resultado(s) de '+fgDate(d)+' salvos a partir do PDF.';S.h.pdf=null;render();
 }
